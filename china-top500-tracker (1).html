@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>China Top 500 · Notable People Tracker</title>
+<script>
+/* apply saved theme before first paint to avoid a flash */
+(function(){
+  var t=null; try{t=localStorage.getItem("c500theme")}catch(_){}
+  var dark = t==="dark" || (t!=="light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark?"dark":"light";
+})();
+</script>
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1b1b; --mut:#6f6f6f; --line:#e5e5e5;
+  --pad:clamp(1rem,4vw,2rem);
+}
+[data-theme="dark"]{
+  --bg:#121212; --fg:#ececec; --mut:#9a9a9a; --line:#2b2b2b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:16px;line-height:1.5;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 var(--pad)}
+/* ---- masthead ---- */
+header{border-bottom:1px solid var(--line)}
+.mast{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:1.4rem 0 1rem;flex-wrap:wrap}
+.mast h1{margin:0;font-size:1.25rem;font-weight:600;letter-spacing:.01em}
+.mast .sub{margin:.15rem 0 0;color:var(--mut);font-size:.85rem}
+#theme{border:0;background:none;padding:0;font:inherit;font-size:.85rem;color:var(--mut);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#theme:hover{color:var(--fg)}
+/* ---- controls ---- */
+.controls{display:flex;gap:.6rem;flex-wrap:wrap;padding:0 0 1rem}
+#q{flex:1 1 200px;min-width:0;padding:.45rem .6rem;font:inherit;color:var(--fg);
+  background:var(--bg);border:1px solid var(--line);border-radius:4px}
+#q:focus{outline:none;border-color:var(--mut)}
+#sort{padding:.45rem .4rem;font:inherit;font-size:.9rem;color:var(--fg);
+  background:var(--bg);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+#sort:focus{outline:none;border-color:var(--mut)}
+.cats{display:flex;gap:1.1rem;flex-wrap:wrap;padding:0 0 1.1rem}
+.cats button{border:0;background:none;padding:.1rem 0;font:inherit;font-size:.9rem;
+  color:var(--mut);cursor:pointer;border-bottom:2px solid transparent}
+.cats button:hover{color:var(--fg)}
+.cats button.on{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
+.cats button small{color:var(--mut);font-size:.78rem;margin-left:.25rem}
+.cats button.on small{color:var(--mut)}
+/* keyboard focus rings for all interactive controls */
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px;border-radius:2px}
+.row:focus-visible{outline-offset:-2px;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+/* ---- list ---- */
+.count{color:var(--mut);font-size:.85rem;margin:1.4rem 0 .5rem}
+ol.rows{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:3rem minmax(8rem,12rem) 1fr 64px 5.6rem;
+  gap:1rem;align-items:baseline;padding:.7rem 0;border-top:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row:hover .nm{text-decoration:underline;text-underline-offset:3px}
+.rk{color:var(--mut);font-variant-numeric:tabular-nums;font-size:.9rem}
+.nm{font-size:1.05rem;line-height:1.3}
+.en{display:block;color:var(--mut);font-size:.8rem;margin-top:.05rem}
+.role{color:var(--fg);font-size:.88rem;overflow-wrap:anywhere}
+.tr{color:var(--mut);font-size:.8rem;text-align:right}
+.empty{border-top:1px solid var(--line);padding:2.5rem 0;color:var(--mut);text-align:center}
+
+/* ---- sparkline ---- */
+.spark svg{display:block;width:64px;height:20px}
+.spark polyline{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-linejoin:round}
+.spark circle{fill:var(--fg)}
+.tr.up{color:#1a7f37}.tr.dn{color:#c0392b}
+[data-theme="dark"] .tr.up{color:#4ec9b0}[data-theme="dark"] .tr.dn{color:#f14c4c}
+.rowspad{display:none}
+.bigspark{width:120px;height:32px;display:block}
+.bigspark polyline{fill:none;stroke:var(--fg);stroke-width:1.5}
+.bigspark circle{fill:var(--fg)}
+.curve6{color:var(--mut);font-size:.75rem;margin-left:.6rem}
+/* ---- modal ---- */
+.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  padding:1rem;background:rgba(0,0,0,.45)}
+.modal{background:var(--bg);color:var(--fg);border:1px solid var(--fg);
+  width:100%;max-width:520px;max-height:86vh;overflow:auto;padding:1.4rem 1.5rem}
+.mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem}
+.mhead .tt{min-width:0}
+.mhead h2{margin:0;font-size:1.5rem;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.mhead .en{display:inline;font-size:.9rem;margin-left:.4rem}
+.mhead button{flex:0 0 auto;border:0;background:none;font:inherit;font-size:.85rem;
+  color:var(--mut);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.mhead button:hover{color:var(--fg)}
+.mtable{margin:1.1rem 0;border-top:1px solid var(--line)}
+.mtable dl{margin:0;display:grid;grid-template-columns:7.5rem 1fr;row-gap:.45rem;column-gap:1rem}
+.mtable dt{color:var(--mut);font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;padding-top:.1rem}
+.mtable dd{margin:0;font-size:.9rem}
+.modal p{color:var(--fg);font-size:.92rem;line-height:1.65;margin:0 0 1.1rem}
+/* ---- footer ---- */
+footer.foot{margin-top:3rem;padding:1.2rem 0 2.5rem;border-top:1px solid var(--line)}
+footer.foot p{color:var(--mut);font-size:.78rem;line-height:1.7;margin:0}
+@media (max-width:640px){
+  .row{grid-template-columns:2.4rem minmax(0,1fr) 4.4rem;row-gap:.15rem}
+  .role{grid-column:2/4}
+  .spark{display:none}
+  .tr{grid-row:1;text-align:right}
+  .nm,.en{overflow-wrap:anywhere}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<script>
+"use strict";
+const P=[
+{n:"谷爱凌",en:"Eileen Gu",b:2003,r:1,c:"ath",role:"Freestyle skier · Olympic champion",tag:"Skiing",s:"2 Olympic golds + 1 silver (Beijing 2022)",w:"Born in San Francisco, she chose to compete for China and won big-air and halfpipe gold at the Beijing Winter Olympics at 18. She studies at Stanford and models for major fashion houses.",d:2019,q:"u97-94"},
+{n:"姚明",en:"Yao Ming",b:1980,r:2,c:"ath",role:"Basketball legend · CBA president",tag:"Basketball",s:"NBA Hall of Fame 2016 · 8× All-Star",w:"Houston Rockets center and eight-time NBA All-Star who made the league a fixture for Chinese fans. He has served as president of the Chinese Basketball Association since 2017.",d:2002,q:"u93-93"},
+{n:"成龙",en:"Jackie Chan",b:1954,r:3,c:"star",role:"Actor · martial-arts filmmaker",tag:"Action film",s:"Honorary Oscar 2016 · 200+ films (est.)",w:"Actor and stunt coordinator with more than 200 films over six decades, from Police Story to Rush Hour. He received an honorary Academy Award in 2016.",d:1962,q:"u94-93"},
+{n:"刘德华",en:"Andy Lau",b:1961,r:4,c:"star",role:"Actor · Cantopop superstar",tag:"Film · Music",s:"160+ films · 50+ albums (est.)",w:"One of the 'Four Heavenly Kings' of Cantopop. Over a 40-year career he has starred in more than 160 films and won multiple Best Actor awards.",d:1981,q:"u78-99"},
+{n:"周杰伦",en:"Jay Chou",b:1979,r:5,c:"star",role:"Singer-songwriter · Mandopop king",tag:"Music · Film",s:"15 studio albums · billions of streams",w:"Singer-songwriter who shaped 2000s Mandopop with a string of era-defining albums. His 2022 record 'Greatest Works of Art' broke streaming records two decades after his debut.",d:2000,q:"u91-95"},
+{n:"郑钦文",en:"Qinwen Zheng",b:2002,r:6,c:"ath",role:"Tennis player · world top-5",tag:"Tennis",s:"Paris 2024 singles gold · world No.3",w:"Won Olympic singles gold in Paris, the first Asian player to do so. Also a 2024 Australian Open finalist; her results have driven a wave of new players into the sport in China.",d:2022,q:"u82-97"},
+{n:"董宇辉",en:"Dong Yuhui",b:1993,r:7,c:"infl",role:"Livestream host · culture-commerce star",tag:"E-commerce live",s:"与辉同行 ~25M+ Douyin followers (est.)",w:"Former New Oriental English teacher whose livestreamed, book-quoting sales style turned East Buy into a top e-commerce channel. Since 2024 he has run his own studio, 'With Hui'.",d:2022,q:"u96-99"},
+{n:"雷军",en:"Lei Jun",b:1969,r:8,c:"biz",role:"Xiaomi founder · EV upstart",tag:"Consumer tech · Autos",s:"SU7 EV launch · top-3 global phones",w:"Founder and CEO of Xiaomi, which he built into a top-three global phone vendor. The company's SU7 electric sedan, launched in 2024, established it as a carmaker.",d:1992,q:"u93-96"},
+{n:"李子柒",en:"Li Ziqi",b:1990,r:9,c:"infl",role:"Vlogger · Chinese aesthetics",tag:"Short video",s:"YouTube ~20M subs (est.) · record CN-language channel",w:"Her quiet, cinematic videos of farm work, cooking and traditional crafts made her the most-subscribed Chinese-language creator on YouTube. She returned to posting in late 2024 after a three-year pause.",d:2015,q:"u93-99"},
+{n:"樊振东",en:"Fan Zhendong",b:1997,r:10,c:"ath",role:"Table tennis · world No.1",tag:"Table tennis",s:"Career Grand Slam · Paris 2024 singles gold",w:"Table-tennis world No.1 for much of the decade and Paris 2024 singles champion, completing the career Grand Slam. In 2024 he publicly questioned the tour's mandatory-entry rules.",d:2016,q:"u86-91"},
+{n:"孙颖莎",en:"Sun Yingsha",b:2000,r:11,c:"ath",role:"Table tennis · world No.1 (women)",tag:"Table tennis",s:"3 Olympic golds · mixed-doubles champion",w:"World No.1 in women's table tennis. In Paris she won mixed-doubles and team gold, and she remains the sport's biggest draw.",d:2017,q:"u81-94"},
+{n:"全红婵",en:"Quan Hongchan",b:2007,r:12,c:"ath",role:"Diver · youngest triple champion",tag:"Diving",s:"3 Olympic golds · perfect-10 dives",w:"At 14 she scored three perfect 10s in Tokyo. In Paris she defended her 10m platform title and added synchro gold, becoming the youngest Chinese athlete with three Olympic titles.",d:2021,q:"u93-91"},
+{n:"郎平",en:"Lang Ping",b:1960,r:13,c:"ath",role:"Volleyball icon · 'Iron Hammer'",tag:"Volleyball",s:"Gold as player (1984) and coach (2016)",w:"The only person to win Olympic volleyball gold as both player and head coach: with the 1984 team as an attacker, and as head coach of the 2016 Rio champions.",d:1981,q:"u78-97"},
+{n:"马龙",en:"Ma Long",b:1988,r:14,c:"ath",role:"Table tennis · double singles champion",tag:"Table tennis",s:"6 Olympic golds · most decorated TT Olympian",w:"The only man to defend an Olympic table-tennis singles title (Rio 2016, Tokyo 2020). Six career golds make him the most decorated player in the sport's Olympic history.",d:2015,q:"u92-90"},
+{n:"王楚钦",en:"Wang Chuqin",b:2000,r:15,c:"ath",role:"Table tennis · new-generation leader",tag:"Table tennis",s:"Paris 2024 mixed-doubles + team gold",w:"Left-hander who with Sun Yingsha won China's first Olympic mixed-doubles table-tennis title in Paris and now anchors the men's team.",d:2018,q:"u72-97"},
+{n:"吴京",en:"Wu Jing",b:1974,r:16,c:"star",role:"Actor-director · patriotic blockbusters",tag:"Action film",s:"Starred in China's top-2 all-time films",w:"Martial-arts actor turned leading man of China's big-budget action films. Wolf Warrior 2 and The Battle at Lake Changjin rank among the highest-grossing Chinese releases.",d:1996,q:"u94-91"},
+{n:"疯狂小杨哥",en:"Crazy Little Brother",b:1995,r:17,c:"infl",role:"Comedy livestreamer · Three Sheep founder",tag:"E-commerce live",s:"Douyin ~100M+ followers at peak (est.)",w:"Anhui twin brothers who built Douyin's biggest comedy-commerce operation. A 2024 mooncake-labelling scandal brought fines and a halt to their livestreams.",d:2020,q:"u92-96"},
+{n:"张一鸣",en:"Zhang Yiming",b:1983,r:18,c:"biz",role:"ByteDance founder · TikTok architect",tag:"Internet platforms",s:"TikTok/抖音 · topped Hurun China rich list 2024",w:"ByteDance founder who built TikTok and Douyin into the world's largest private company by valuation, and reshaped short-video media consumption worldwide. In 2024 he topped the Hurun China rich list at 41.",d:2012,q:"u91-95"},
+{n:"沈腾",en:"Shen Teng",b:1979,r:19,c:"star",role:"Comedy superstar",tag:"Comedy film",s:"Cumulative box office RMB 30B+ (est.)",w:"Stage comedian with Mahua FunAge turned film star. Goodbye Mr. Loser, Moon Man and Full River Red make him China's highest-grossing comedic actor by cumulative box office.",d:2012,q:"u90-91"},
+{n:"任正非",en:"Ren Zhengfei",b:1944,r:20,c:"biz",role:"Huawei founder",tag:"Telecom · Chips",s:"5G patents · Mate 60 comeback",w:"Former army engineer who founded Huawei and built it into a global 5G leader. Under US sanctions since 2019, the company returned to 5G phones in 2023 with the domestically chipped Mate 60.",d:1987,q:"u90-93"},
+{n:"刀郎",en:"Dao Lang",b:1971,r:21,c:"star",role:"Singer-songwriter · folk revivalist",tag:"Music",s:"《罗刹海市》 record-shattering 2023 streams",w:"Reclusive Xinjiang singer whose 2023 comeback album 'Luocha Kingdom' and its title track collected billions of streams within months of release.",d:2004,q:"u85-93"},
+{n:"贾玲",en:"Jia Ling",b:1982,r:22,c:"star",role:"Comedian · record director",tag:"Comedy film",s:"Hi, Mom ~RMB 5.4B · YOLO ~RMB 3.4B",w:"Director and comedian whose Hi, Mom set a worldwide record for a solo female director. For 2024's YOLO she lost 50kg for the role and again topped the Spring Festival box office.",d:2010,q:"u85-93"},
+{n:"马化腾",en:"Pony Ma",b:1971,r:23,c:"biz",role:"Tencent CEO",tag:"Internet platforms",s:"WeChat 1.3B+ users",w:"Tencent founder. QQ and WeChat made his company central to daily life and payments in China; its game studios, behind Honor of Kings, are among the world's largest.",d:1998,q:"u85-91"},
+{n:"罗永浩",en:"Luo Yonghao",b:1972,r:24,c:"infl",role:"Serial founder · livestream debtor",tag:"Tech · E-commerce live",s:"Repaid ~RMB 600M debts via livestreams",w:"English teacher turned phone maker (Smartisan) turned top livestream seller. He repaid roughly RMB 600M in company debts through livestreaming and now builds AI hardware.",d:2012,q:"u83-97"},
+{n:"张雪峰",en:"Zhang Xuefeng",b:1984,r:25,c:"infl",role:"Gaokao consultant · education influencer",tag:"Education",s:"20M+ followers across platforms (est.)",w:"Blunt-spoken college-admissions adviser whose June advising marathons draw millions of viewers. He has built an education company on pragmatic career advice.",d:2016,q:"u91-93"},
+{n:"王一博",en:"Wang Yibo",b:1997,r:26,c:"star",role:"Actor · dancer · moto racer",tag:"Film · Variety",s:"30M+ Weibo followers (est.)",w:"Street dancer turned actor, whose role in The Untamed made him a top idol. He races motorcycles professionally and has moved into film leads.",d:2014,q:"u69-96"},
+{n:"杨幂",en:"Yang Mi",b:1986,r:27,c:"star",role:"Actress · producer",tag:"TV · Film",s:"Two-decade top-tier actress",w:"Actress and studio founder who has stayed in the top tier since Palace (2011). Her company has developed several of the current generation's stars.",d:1990,q:"u89-89"},
+{n:"易烊千玺",en:"Jackson Yee",b:2000,r:28,c:"star",role:"Actor · TFBoys alum",tag:"Film · Music",s:"Major film-award wins · top box-office lead",w:"TFBoys member who has become one of the most acclaimed young film actors, with award-nominated roles in Better Days and A Long Red Night.",d:2013,q:"u94-86"},
+{n:"孙海洋",en:"Sun Haiyang",b:"—",r:29,c:"infl",role:"Public-interest figure · anti-trafficking icon",tag:"Social advocacy",s:"14-year search for son united a nation",w:"Shenzhen restaurateur whose 14-year search for his abducted son ended in reunion in 2021. The case pushed anti-trafficking policies up the national agenda.",d:2021,q:"u92-95"},
+{n:"邓稼先",en:"Deng Jiaxian",b:1924,r:30,c:"sci",role:"Nuclear physicist · 'Two Bombs' hero",tag:"Nuclear weapons",s:"Key figure in China's first atomic bomb",w:"Purdue-trained physicist who led the theoretical design of China's first atomic and hydrogen bombs, working in secrecy for decades. He is now honored as a founder of the program.",d:1958,q:"u75-98"},
+{n:"屠呦呦",en:"Tu Youyou",b:1930,r:31,c:"sci",role:"Pharmacologist · Nobel laureate",tag:"Medicine",s:"Nobel Prize 2015 · artemisinin",w:"Pharmacologist who discovered artemisinin, the core malaria treatment, drawing on a 4th-century herbal text. China's first Nobel laureate in science; she has no doctorate.",d:1972,q:"u94-90"},
+{n:"杨振宁",en:"Chen-Ning Yang",b:1922,r:32,c:"sci",role:"Physicist · Nobel laureate",tag:"Physics",s:"Nobel Prize 1957 · parity violation",w:"Nobel laureate (1957, with Li Zhengdao) for parity violation; his Yang-Mills work underpins modern particle physics. He returned to Tsinghua at 82 and taught there for two decades.",d:1957,q:"u94-91"},
+{n:"袁隆平",en:"Yuan Longping",b:1930,r:33,c:"sci",role:"Agronomist · father of hybrid rice",tag:"Agriculture",s:"State Preeminent Honor · hybrid rice",w:"'Father of hybrid rice', whose yield breakthroughs raised harvests for hundreds of millions of people. He worked on seawater-tolerant and super strains until his death in 2021.",d:1973,q:"u91-88"},
+{n:"钟南山",en:"Zhong Nanshan",b:1936,r:34,c:"sci",role:"Pulmonologist · SARS/COVID advisor",tag:"Public health",s:"Medal of the Republic recipient",w:"Pulmonologist who contradished official SARS accounts in 2003 and later led China's COVID-19 expert panel. He is among the country's most-cited and most-trusted physicians.",d:2003,q:"u65-99"},
+{n:"张桂梅",en:"Zhang Guimei",b:1957,r:35,c:"sci",role:"Educator · Huaping Girls' School",tag:"Education",s:"July 1 Medal · free girls' high school",w:"Founder of China's first free girls' high school, in Yunnan. She walked mountain roads to recruit pupils and has sent more than 2,000 rural girls to university.",d:2008,q:"u90-87"},
+{n:"王传福",en:"Wang Chuanfu",b:1966,r:36,c:"biz",role:"BYD chairman · EV king",tag:"EVs · Batteries",s:"World's top-selling EV maker",w:"Battery scientist who founded BYD and made it the world's largest EV maker by unit sales, overtaking Tesla in Q4 2023.",d:1995,q:"u96-88"},
+{n:"张瑞敏",en:"Zhang Ruimin",b:1949,r:37,c:"biz",role:"Haier founder · management guru",tag:"Home appliances",s:"Turned a failing factory into the world's top appliance brand",w:"CEO who transformed a failing Qingdao factory into Haier, the world's top major-appliance brand. His 1985 'smash the refrigerators' quality campaign is a staple of management courses.",d:1984,q:"u86-89"},
+{n:"董明珠",en:"Dong Mingzhu",b:1954,r:38,c:"biz",role:"Gree Electric chairwoman",tag:"Home appliances",s:"China's most famous businesswoman",w:"Joined Gree as a salesperson and rose to chairwoman. Known for decades of profit records, in-house industrial automation and blunt livestreams.",d:1990,q:"u71-95"},
+{n:"周星驰",en:"Stephen Chow",b:1962,r:39,c:"star",role:"Comedy auteur",tag:"Comedy film",s:"King of Comedy · global cult status",w:"Star and director of mo-lei-tau comedies from the 1990s onward, including Shaolin Soccer and Kung Fu Hustle. The Mermaid (2016) briefly held the China box-office record.",d:1988,q:"u89-86"},
+{n:"沈南鹏",en:"Neil Shen",b:1967,r:40,c:"biz",role:"Sequoia China (HongShan) founding partner",tag:"Venture capital",s:"Forbes Midas list top Asian VC",w:"Sequoia China (HongShan) founding partner, an early backer of Meituan, Pinduoduo and ByteDance. He topped the Forbes Midas List four times.",d:1999,q:"u91-88"},
+{n:"刘慈欣",en:"Liu Cixin",b:1963,r:41,c:"cult",role:"SF writer · Hugo winner",tag:"Literature",s:"Hugo Award 2015 · The Three-Body Problem",w:"Engineer whose novel The Three-Body Problem won the Hugo Award in 2015. The trilogy has sold millions of copies and was adapted into Netflix's 3 Body Problem.",d:2006,q:"u98-88"},
+{n:"余华",en:"Yu Hua",b:1960,r:42,c:"cult",role:"Novelist",tag:"Literature",s:"To Live · global literary bestseller",w:"Former dentist whose novels To Live and Chronicle of a Blood Merchant are fixtures of literature courses worldwide. To Live has sold over 10 million copies; Zhang Yimou adapted it in 1994.",d:1987,q:"u76-97"},
+{n:"莫言",en:"Mo Yan",b:1955,r:43,c:"cult",role:"Novelist · Nobel laureate",tag:"Literature",s:"Nobel Prize in Literature 2012",w:"China's first Nobel laureate in Literature (2012). Red Sorghum and Life and Death Are Wearing Me Out are staples of world-literature courses.",d:1981,q:"u82-92"},
+{n:"樊登",en:"Fan Deng",b:"—",r:44,c:"infl",role:"Reading-influencer · app founder",tag:"Books · Podcasts",s:"10M+ paying subscribers (est.)",w:"Former TV host whose Fan Deng Readings app built one of China's largest book-summary subscription businesses.",d:2013,q:"u72-95"},
+{n:"房琪",en:"Fang Qi",b:"—",r:45,c:"infl",role:"Travel blogger · copywriter queen",tag:"Travel · Short video",s:"Douyin/Weibo travel top-creator",w:"Travel creator whose literary narration style made her a top destination-marketing partner for Chinese cities and brands.",d:2016,q:"u75-95"},
+{n:"张文宏",en:"Zhang Wenhong",b:1969,r:46,c:"sci",role:"Infectious-disease physician",tag:"Public health",s:"Shanghai COVID response · trusted voice",w:"Shanghai infectious-disease doctor whose plain-language briefings during 2020-22 made him a widely trusted public explainer.",d:2020,q:"u64-98"},
+{n:"冯骥",en:"Feng Ji",b:"—",r:47,c:"biz",role:"Game Science CEO · Black Myth creator",tag:"Gaming",s:"Black Myth: Wukong 20M+ copies (est.)",w:"Game Science director whose Black Myth: Wukong (2024), built on Journey to the West lore, sold over 20 million copies in a month.",d:2024,q:"u72-92"},
+{n:"郭德纲",en:"Guo Degang",b:1973,r:48,c:"star",role:"Crosstalk master · Deyunshe",tag:"Traditional comedy",s:"Revived xiangsheng for the internet age",w:"Crosstalk performer who rebuilt the Deyunshe troupe from a struggling outfit into an arena-filling, streaming-era brand, and brought xiangsheng to a young audience.",d:1995,q:"u91-84"},
+{n:"许知远",en:"Xu Zhiyuan",b:1976,r:49,c:"cult",role:"Writer · talk-show host",tag:"Media · Podcasts",s:"十三邀 The Thirteenth Interview",w:"Writer whose long-form interview show 'Thirteen Invitations' is a rare space of slow, bookish conversation in the short-video era.",d:2001,q:"u67-97"},
+{n:"李佳琦",en:"Austin Li",b:1992,r:50,c:"infl",role:"Lipstick King livestreamer",tag:"E-commerce live",s:"Peak: 100M+ Taobao live viewers",w:"Beauty livestreamer whose 'Oh my god' pitch made him Taobao's biggest seller, with drops that sold out inventory in seconds. He returned after a 2023 pricing controversy.",d:2017,q:"u74-93"}
+];
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"黄仁勋",en:"Jensen Huang",b:1963,r:51,c:"biz",role:"NVIDIA CEO · AI-chip king",tag:"Semiconductors",s:"AI-boom chip dominance · top global market cap",w:"Co-founded Nvidia in 1993 and turned a graphics-card maker into the world's most valuable semiconductor company on AI-computing demand.",d:1993,q:"u99-84"},
+{n:"黄渤",en:"Huang Bo",b:1974,r:52,c:"star",role:"Actor · box-office everyman",tag:"Film",s:"Golden Horse Best Actor · 60+ films",w:"Former bar singer whose everyman roles have carried him past RMB 50 billion in cumulative box office. A three-time Golden Horse Best Actor.",d:2000,q:"u53-99"},
+{n:"张艺谋",en:"Zhang Yimou",b:1950,r:53,c:"star",role:"Fifth-generation master director",tag:"Film",s:"2 Golden Lions · 3 Oscar nominations",w:"Cinematographer turned director, from Red Sorghum's Golden Lion to the Beijing 2008 and 2022 Olympic opening ceremonies.",d:1987,q:"u70-90"},
+{n:"徐峥",en:"Xu Zheng",b:1972,r:54,c:"star",role:"Actor-director · comedy hitmaker",tag:"Comedy film",s:"Lost in Thailand · RMB 1.27B box office",w:"Actor-director whose Lost in Thailand (2012) started China's comedy-blockbuster era. Dying to Survive (2018) is among his biggest hits.",d:2000,q:"u76-87"},
+{n:"陈思诚",en:"Chen Sicheng",b:1978,r:55,c:"star",role:"Director-producer · franchise builder",tag:"Film",s:"Detective Chinatown universe",w:"Writer-director who built the Detective Chinatown series into a multibillion-yuan franchise and produced Operation Beluga-era hits behind it.",d:2006,q:"u87-83"},
+{n:"周深",en:"Zhou Shen",b:1992,r:56,c:"star",role:"Singer · film-OST vocalist",tag:"Music",s:"Billboard-charting OSTs · top-streamed vocalist",w:"Guizhou-born vocalist whose high-register voice has made him the most in-demand film- and drama-OST singer of his generation.",d:2014,q:"u92-82"},
+{n:"杨紫",en:"Yang Zi",b:1992,r:57,c:"star",role:"Actress · ratings queen",tag:"TV drama",s:"Ashes of Love · Go Go Squid megahits",w:"Child actress turned drama lead whose series, from Ashes of Love to Go Go Squid, reliably top platform ratings.",d:2005,q:"u83-85"},
+{n:"何同学",en:"He Tongxue (Tim)",b:1999,r:58,c:"infl",role:"Tech-video creator",tag:"Tech · Short video",s:"AirDesk · Apple-topping virality",w:"Student creator whose cinematic tech videos, like the AirDesk and 5G speed tests, reach tens of millions of viewers.",d:2019,q:"u72-92"},
+{n:"潘周聃",en:"Pan Zhou Dong",b:"—",r:59,c:"infl",role:"Meme icon · Tsinghua-EFH polymath",tag:"Variety · Memes",s:"2022 viral meme wave",w:"Renmin University master's graduate whose shoulder-roll introduction became a 2022 meme, followed by a second career explaining academic topics online.",d:2022,q:"u94-85"},
+{n:"张兰",en:"Zhang Lan",b:"—",r:60,c:"infl",role:"Restaurant mogul · livestream matriarch",tag:"E-commerce live",s:"Essence of Sichuan · streamer persona",w:"Founder of the South Beauty restaurant chain, now a top livestream seller whose kitchen streams are fixed appointment viewing for millions.",d:2000,q:"u63-99"},
+{n:"李书福",en:"Li Shufu",b:1963,r:61,c:"biz",role:"Geely founder · auto globalizer",tag:"Automotive",s:"Bought Volvo 2010 · Geely chairman",w:"Started with refrigerator parts, built Geely and bought Volvo in 2010, then the biggest overseas acquisition by a Chinese automaker. Geely is now China's largest private automaker.",d:1986,q:"u73-89"},
+{n:"曾毓群",en:"Robin Zeng",b:1968,r:62,c:"biz",role:"CATL founder · battery world champion",tag:"EVs · Batteries",s:"World's largest EV-battery maker",w:"Founded CATL, which now supplies roughly one of every three EV batteries worldwide and leads the global market.",d:2011,q:"u55-98"},
+{n:"汪滔",en:"Frank Wang",b:1980,r:63,c:"biz",role:"DJI founder · drone king",tag:"Drones · Hardware",s:"~70% global drone share (est.)",w:"Built DJI out of a HKUST dorm project into the world's dominant consumer-drone maker, holding around 70% of the market.",d:2006,q:"u79-85"},
+{n:"张勇",en:"Zhang Yong (Eddie)",b:"—",r:64,c:"biz",role:"Haidilao founder · service guru",tag:"Consumer · F&B",s:"Hotpot empire · IPO on two exchanges",w:"Sichuan native with no restaurant background who built Haidilao and its extreme-service model into a global chain listed in Hong Kong.",d:1994,q:"u67-91"},
+{n:"王兴",en:"Wang Xing",b:1979,r:65,c:"biz",role:"Meituan founder · local-life winner",tag:"Internet platforms",s:"Delivers 100M+ daily orders (est.)",w:"Serial founder who won China's group-buying war with Meituan, now the world's largest local-services and food-delivery platform.",d:2005,q:"u83-85"},
+{n:"黄峥",en:"Colin Huang",b:1980,r:66,c:"biz",role:"Pinduoduo (PDD) founder",tag:"E-commerce",s:"Temu global expansion · top-3 richest",w:"Ex-Google engineer who founded Pinduoduo on the team-buy model and launched Temu overseas; both made him one of China's richest people.",d:2015,q:"u58-96"},
+{n:"丁磊",en:"William Ding",b:1971,r:67,c:"biz",role:"NetEase founder",tag:"Gaming · Music",s:"Giant of gaming · NetEase Cloud Music",w:"Founded NetEase in 1997, surviving every internet era since. Its premium games and NetEase Cloud Music anchor one of China's longest-lived portals.",d:1997,q:"u55-97"},
+{n:"王卫",en:"Wang Wei",b:1970,r:68,c:"biz",role:"SF Express founder",tag:"Logistics",s:"China's premium courier king",w:"Founder of SF Express, the leader in China's premium courier segment, now building out cargo aircraft and drone logistics.",d:1993,q:"u61-95"},
+{n:"李彦宏",en:"Robin Li",b:1968,r:69,c:"biz",role:"Baidu founder · AI champion",tag:"Search · AI",s:"Ernie Bot · China's search leader",w:"Buffalo-trained engineer whose Baidu has led Chinese search for two decades; it now develops the Ernie model family and Apollo robotaxis.",d:2000,q:"u54-99"},
+{n:"江南春",en:"Jason Jiang",b:"—",r:70,c:"biz",role:"Focus Media founder",tag:"Advertising",s:"China's elevator-media empire",w:"Founded Focus Media and its elevator-screen network, which reaches most urban Chinese office workers daily.",d:2003,q:"u96-78"},
+{n:"苏炳添",en:"Su Bingtian",b:1989,r:71,c:"ath",role:"Sprinter · Asian 100m record holder",tag:"Athletics",s:"Asian record 9.83 · Tokyo 100m final",w:"First Chinese sprinter to reach an Olympic 100m final. His 9.83 in Tokyo stands as the Asian record.",d:2015,q:"u73-86"},
+{n:"武大靖",en:"Wu Dajing",b:1994,r:72,c:"ath",role:"Short-track speed skater",tag:"Winter sports",s:"500m Olympic champion + world record",w:"Won China's first men's short-track gold over 500m in PyeongChang, then mixed-relay gold at Beijing 2022.",d:2014,q:"u65-90"},
+{n:"徐梦桃",en:"Xu Mengtao",b:1990,r:73,c:"ath",role:"Freestyle aerials champion",tag:"Winter sports",s:"Beijing 2022 gold · 30+ World Cup wins",w:"Freestyle aerials champion at her fourth Olympics, winning Beijing 2022 gold after three Games of injuries and near-misses.",d:2013,q:"u50-97"},
+{n:"巩立姣",en:"Gong Lijiao",b:1989,r:74,c:"ath",role:"Shot put champion",tag:"Athletics",s:"Tokyo 2020 gold · 4th-Olympics triumph",w:"Shot-putter who won Tokyo gold at her fourth Olympics, 21 years after her first world-title appearance.",d:2009,q:"u99-75"},
+{n:"谌龙",en:"Chen Long",b:1989,r:75,c:"ath",role:"Badminton singles champion",tag:"Badminton",s:"Rio 2016 gold · 2× world champion",w:"Rio 2016 badminton champion who carried Chinese men's singles after Lin Dan, completing the career Grand Slam.",d:2014,q:"u94-77"},
+{n:"石宇奇",en:"Shi Yuqi",b:1996,r:76,c:"ath",role:"Badminton men's singles No.1",tag:"Badminton",s:"World No.1 (2024) · Thomas Cup anchor",w:"Badminton men's singles world No.1 in 2024, the first Chinese man to hold the spot in eight years.",d:2018,q:"u47-98"},
+{n:"柯洁",en:"Ke Jie",b:1997,r:77,c:"ath",role:"Go master · human-vs-AI icon",tag:"Go (board game)",s:"8 world titles · AlphaGo opponent",w:"Eight-time world Go champion, and the human half of the 2017 AlphaGo matches. He studies at Tsinghua and commentates the game.",d:2015,q:"u52-96"},
+{n:"陈梦",en:"Chen Meng",b:1994,r:78,c:"ath",role:"Table tennis singles champion",tag:"Table tennis",s:"Tokyo + Paris singles gold",w:"Back-to-back Olympic table-tennis singles champion (Tokyo, Paris), defending the title at 30.",d:2020,q:"u70-86"},
+{n:"王曼昱",en:"Wang Manyu",b:1999,r:79,c:"ath",role:"Table tennis champion",tag:"Table tennis",s:"World champion · team gold medalist",w:"World champion table-tennis player and core of the Chinese women's team alongside Sun Yingsha and Chen Meng.",d:2021,q:"u84-79"},
+{n:"郑思维",en:"Zheng Siwei",b:1997,r:80,c:"ath",role:"Badminton mixed-doubles No.1",tag:"Badminton",s:"Olympic gold Paris 2024 · multiple world titles",w:"With Huang Yaqiong formed badminton's dominant mixed pair of the era, capped by Paris 2024 gold.",d:2018,q:"u86-77"},
+{n:"张伟丽",en:"Zhang Weili",b:1989,r:81,c:"ath",role:"MMA champion · UFC strawweight queen",tag:"MMA",s:"UFC champion · 2× title holder",w:"Former factory worker and kindergarten teacher who became both the first Chinese UFC champion and a two-time strawweight titleholder.",d:2019,q:"u87-77"},
+{n:"周冠宇",en:"Zhou Guanyu",b:1999,r:82,c:"ath",role:"Formula 1 driver",tag:"Motorsport",s:"China's first full-time F1 driver",w:"First Chinese full-time Formula 1 driver (2022). He scored points in his debut season and raced his home Grand Prix in Shanghai in 2024.",d:2022,q:"u64-88"},
+{n:"潘展乐",en:"Pan Zhanle",b:2004,r:83,c:"ath",role:"Swimmer · 100m freestyle world record",tag:"Swimming",s:"Paris 2024 gold · 46.40 WR",w:"Won Paris 100m freestyle gold at 19 in a 46.40 world record, then anchored China's winning 4x100m medley relay.",d:2024,q:"u70-85"},
+{n:"张雨霏",en:"Zhang Yufei",b:1998,r:84,c:"ath",role:"Swimmer · butterfly medal machine",tag:"Swimming",s:"Tokyo 200m fly gold · 10+ Olympic/World medals",w:"China's most-medaled swimmer of the era: Tokyo 200m-fly gold plus a string of silvers and bronzes across two Olympics.",d:2021,q:"u92-75"},
+{n:"陈芋汐",en:"Chen Yuxi",b:2005,r:85,c:"ath",role:"Diver · platform ace",tag:"Diving",s:"Paris 2024 synchro gold · platform silver",w:"World champion 10m-platform diver. With Quan Hongchan she won Paris synchro gold in an unbeaten partnership.",d:2019,q:"u46-97"},
+{n:"李娜",en:"Li Na",b:1982,r:86,c:"ath",role:"Tennis legend · 2× Grand Slam champion",tag:"Tennis",s:"French Open 2011 · Australian Open 2014",w:"First Asian Grand Slam singles champion (French Open 2011, Australian Open 2014), whose career inspired the current generation of Chinese players.",d:2004,q:"u68-85"},
+{n:"刘翔",en:"Liu Xiang",b:1983,r:87,c:"ath",role:"Hurdles legend · 110m Olympic champion",tag:"Athletics",s:"Athens 2004 gold · former world record",w:"Athens 110m-hurdles champion, China's first men's athletics Olympic gold. His 12.88 stood as the world record.",d:2004,q:"u83-77"},
+{n:"郭晶晶",en:"Guo Jingjing",b:1981,r:88,c:"ath",role:"Diving legend · Olympic judge",tag:"Diving",s:"4 Olympic golds · now international technical judge",w:"Four Olympic diving golds. She now judges international diving as a World Aquatics technical official.",d:1996,q:"u66-86"},
+{n:"罗翔",en:"Luo Xiang",b:1977,r:89,c:"infl",role:"Law professor · legal-education superstar",tag:"Legal education",s:"20M+ Bilibili followers",w:"Criminal-law professor at China University of Political Science and Law whose animated hypotheticals turned criminal law into a viral Bilibili subject.",d:2020,q:"u73-86"},
+{n:"刘畊宏",en:"Will Liu",b:1972,r:90,c:"infl",role:"Fitness livestream king",tag:"Fitness",s:"100M+ workout-stream viewers at peak (est.)",w:"Fitness livestreamer whose Herbal Formula cardio broadcasts during the 2022 lockdowns drew millions of concurrent viewers.",d:2022,q:"u61-91"},
+{n:"papi酱",en:"Papi Jiang",b:1987,r:91,c:"infl",role:"Comedy vlogger · MCN founder",tag:"Short video",s:"First viral short-video megastar (2016)",w:"Central Academy of Drama graduate whose satirical monologues made her the first breakout short-video creator, with a record RMB 22M single ad in 2016.",d:2016,q:"u88-78"},
+{n:"罗振宇",en:"Luo Zhenyu",b:1973,r:92,c:"infl",role:"Knowledge-economy broadcaster",tag:"Podcasts · Publishing",s:"得到 app · New Year's Eve lecture tradition",w:"Built the Dedao knowledge-subscription app and made his New Year's Eve lecture a national viewing habit.",d:2012,q:"u90-77"},
+{n:"韦东奕",en:"Wei Dongyi",b:1991,r:93,c:"sci",role:"Mathematician · Peking University 'God Wei'",tag:"Mathematics",s:"IMO double perfect score · viral folk hero",w:"Peking University math instructor, twice an IMO gold medalist with perfect scores, famous online for his unassuming lifestyle.",d:2008,q:"u94-75"},
+{n:"颜宁",en:"Nieng Yan",b:1977,r:94,c:"sci",role:"Structural biologist · Shenzhen academy dean",tag:"Biomedicine",s:"US National Academy member · returnee dean",w:"Structural biologist, formerly at Tsinghua and Princeton, known for glucose-transporter structures. She now heads the Shenzhen Medical Academy of Research and Translation.",d:2014,q:"u68-85"},
+{n:"施一公",en:"Shi Yigong",b:1967,r:95,c:"sci",role:"Structural biologist · Westlake president",tag:"Biomedicine",s:"Founded Westlake University",w:"Princeton returnee who founded Westlake University, China's first private research university, while producing landmark cryo-EM work.",d:2008,q:"u95-73"},
+{n:"潘建伟",en:"Pan Jianwei",b:1970,r:96,c:"sci",role:"Quantum physicist · 'father of quantum China'",tag:"Quantum science",s:"Micius satellite · quantum-communication networks",w:"Quantum physicist behind the Micius satellite and the Beijing–Shanghai quantum-communication backbone.",d:1997,q:"u41-98"},
+{n:"樊锦诗",en:"Fan Jinshi",b:1938,r:97,c:"cult",role:"Dunhuang guardian",tag:"Heritage",s:"'Daughter of Dunhuang' · state honors",w:"Archaeologist who has guarded the Mogao Grottoes for six decades and founded the Digital Dunhuang preservation project.",d:1963,q:"u72-84"},
+{n:"单霁翔",en:"Shan Jixiang",b:1954,r:98,c:"cult",role:"Forbidden City revitalizer",tag:"Heritage",s:"Turned the Palace Museum into a viral icon",w:"Palace Museum director who opened once-closed areas of the Forbidden City and made its cultural-relics content a fixture of youth media.",d:2012,q:"u87-77"},
+{n:"徐颖",en:"Xu Ying",b:1983,r:99,c:"sci",role:"BeiDou scientist · science communicator",tag:"Aerospace",s:"BeiDou navigation researcher · viral lectures",w:"BeiDou researcher whose plain-language talks have made her one of the most-followed scientists on the Chinese internet.",d:2016,q:"u93-74"},
+{n:"王亚平",en:"Wang Yaping",b:1980,r:100,c:"sci",role:"Astronaut · first Chinese woman to spacewalk",tag:"Aerospace",s:"Shenzhou 10 & 13 · Tiangong lecturer",w:"China's second woman in space and first female spacewalker. Her Tiangong classroom lectures reached tens of millions of students.",d:2013,q:"u64-87"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"王濛",en:"Wang Meng",b:1985,r:101,c:"ath",role:"Short-track speed skater · 4x Olympic gold",tag:"Winter sport",s:"4 Olympic short-track golds",w:"Short-track skater with four Olympic golds (2006, 2010), China's most decorated winter Olympian before 2022. She now commentates and coaches.",d:2006,q:"u77-79"},
+{n:"杨扬",en:"Yang Yang (A)",b:1976,r:102,c:"ath",role:"Short-track speed skater · first Chinese Winter Olympic gold",tag:"Winter sport",s:"China's 1st Winter Olympic champion",w:"China's first Winter Olympic gold medalist (Salt Lake City 2002). She later served on the IOC athletes' commission for Beijing 2022.",d:2002,q:"u53-90"},
+{n:"申雪",en:"Shen Xue",b:1978,r:103,c:"ath",role:"Pair skater · Olympic champion",tag:"Winter sport",s:"Olympic pairs gold (Vancouver 2010)",w:"Pairs gold at Vancouver 2010 with Zhao Hongbo after three Olympic campaigns. The pair now leads Chinese figure-skating development.",d:2010,q:"u98-69"},
+{n:"赵宏博",en:"Zhao Hongbo",b:1973,r:104,c:"ath",role:"Pair skater · Olympic champion",tag:"Winter sport",s:"Olympic pairs gold (Vancouver 2010)",w:"Vancouver 2010 pairs champion with Shen Xue, adding three world titles. He has since coached the national pairs program.",d:2010,q:"u35-99"},
+{n:"隋文静",en:"Sui Wenjing",b:1995,r:105,c:"ath",role:"Pair skater · Beijing 2022 champion",tag:"Winter sport",s:"2 world titles + Beijing gold",w:"Two-time world champion pairs skater with Han Cong. She won Beijing 2022 gold on home ice after two Olympic silvers.",d:2022,q:"u45-93"},
+{n:"韩聪",en:"Han Cong",b:1992,r:106,c:"ath",role:"Pair skater · Beijing 2022 champion",tag:"Winter sport",s:"Olympic pairs gold (Beijing 2022)",w:"Pairs champion at Beijing 2022 with Sui Wenjing, to go with two world titles and two Olympic silvers.",d:2022,q:"u86-73"},
+{n:"韩晓鹏",en:"Han Xiaopeng",b:1982,r:107,c:"ath",role:"Freestyle aerials · Olympic gold",tag:"Winter sport",s:"Turin 2006 aerials gold",w:"China's first snow-sport Olympic champion (Turin 2006 aerials), now national-team coach.",d:2006,q:"u64-84"},
+{n:"齐广璞",en:"Qi Guangpu",b:1990,r:108,c:"ath",role:"Freestyle aerials · Olympic champion",tag:"Winter sport",s:"Beijing 2022 aerials gold",w:"Freestyle aerials champion at Beijing 2022 after four Winter Games. He also holds multiple world titles in the discipline.",d:2022,q:"u52-90"},
+{n:"张虹",en:"Zhang Hong",b:1988,r:109,c:"ath",role:"Speed skater · 1000m Olympic gold",tag:"Winter sport",s:"Sochi 1000m gold",w:"China's first long-track speed-skating champion (Sochi 2014); now an IOC member.",d:2014,q:"u60-85"},
+{n:"任子威",en:"Ren Ziwei",b:1997,r:110,c:"ath",role:"Short-track speed skater · 2x Beijing gold",tag:"Winter sport",s:"2 golds at Beijing 2022",w:"Won two short-track golds at Beijing 2022 (1000m, mixed relay) as the team's new leader after Wang Meng's era.",d:2022,q:"u68-81"},
+{n:"范可新",en:"Fan Kexin",b:1993,r:111,c:"ath",role:"Short-track speed skater · mixed-relay gold",tag:"Winter sport",s:"Beijing 2022 mixed-relay gold",w:"Veteran of three Winter Games who finally took mixed-relay gold at Beijing 2022 alongside Ren Ziwei.",d:2022,q:"u61-84"},
+{n:"高亭宇",en:"Gao Tingyu",b:1997,r:112,c:"ath",role:"Speed skater · 500m Olympic gold",tag:"Winter sport",s:"Beijing 2022 500m gold + track record",w:"China's first male speed-skating Olympic champion, winning 500m gold at Beijing 2022 in an Olympic record.",d:2022,q:"u70-80"},
+{n:"苏翊鸣",en:"Su Yiming",b:2004,r:113,c:"ath",role:"Snowboarder · Big Air Olympic gold",tag:"Winter sport",s:"Big Air gold at 17",w:"Won Big Air gold at Beijing 2022 at 17, plus slopestyle silver. He turned professional in 2023 while studying at Tsinghua.",d:2022,q:"u93-68"},
+{n:"闫文港",en:"Yan Wengang",b:1997,r:114,c:"ath",role:"Skeleton · Olympic medalist",tag:"Winter sport",s:"China's first skeleton medal",w:"Won China's first Olympic skeleton medal (bronze) at Beijing 2022, a breakthrough for the national sliding program.",d:2022,q:"u37-96"},
+{n:"蔡雪桐",en:"Cai Xuetong",b:1993,r:115,c:"ath",role:"Snowboarder · halfpipe world champion",tag:"Winter sport",s:"2 world halfpipe titles",w:"Two-time halfpipe world champion and Beijing 2022 finalist, the veteran face of China's snowboard halfpipe program.",d:2015,q:"u77-76"},
+{n:"宁忠岩",en:"Ning Zhongyan",b:1999,r:116,c:"ath",role:"Speed skater · World Cup medalist",tag:"Winter sport",s:"Multiple World Cup podiums",w:"Middle-distance speed skater with World Cup wins and a Beijing 2022 top-five finish, leading China's new long-track generation.",d:2021,q:"u40-95"},
+{n:"刘诗雯",en:"Liu Shiwen",b:1991,r:117,c:"ath",role:"Table tennis · 5x World Cup winner",tag:"Table tennis",s:"5 World Cup titles",w:"Five-time World Cup winner and 2019 world champion. She became ITTF Athletes' Commission chair in 2022.",d:2013,q:"u72-77"},
+{n:"许昕",en:"Xu Xin",b:1991,r:118,c:"ath",role:"Table tennis · Olympic team champion",tag:"Table tennis",s:"3 Olympic golds (team)",w:"Left-handed 'penhold wizard' with three team Olympic golds and a career Grand Slam in doubles events.",d:2013,q:"u39-94"},
+{n:"刘国梁",en:"Liu Guoliang",b:1976,r:119,c:"ath",role:"Table tennis · Grand Slam champion turned administrator",tag:"Table tennis",s:"1st Chinese men's Grand Slam",w:"China's first men's Grand Slam winner (1999). He coached the national team to multiple golds and now heads the WTT council.",d:1996,q:"u89-69"},
+{n:"孔令辉",en:"Kong Linghui",b:1975,r:120,c:"ath",role:"Table tennis · Grand Slam champion",tag:"Table tennis",s:"Grand Slam + 2 Olympic golds",w:"Sydney 2000 singles champion and Grand Slam winner, later coach of the women's national team.",d:1995,q:"u50-88"},
+{n:"邓亚萍",en:"Deng Yaping",b:1973,r:121,c:"ath",role:"Table tennis · 4x Olympic gold",tag:"Table tennis",s:"4 Olympic golds",w:"Four Olympic golds across 1992 and 1996 despite being initially rejected for her height. She later earned a Cambridge PhD.",d:1992,q:"f67-88"},
+{n:"王楠",en:"Wang Nan",b:1978,r:122,c:"ath",role:"Table tennis · 4x Olympic gold",tag:"Table tennis",s:"4 Olympic golds + 24 world titles",w:"Four-time Olympic champion and 24-time world champion, now active in youth table-tennis development.",d:2000,q:"f54-94"},
+{n:"张怡宁",en:"Zhang Yining",b:1981,r:123,c:"ath",role:"Table tennis · 4x Olympic gold",tag:"Table tennis",s:"4 Olympic golds, 19 world titles",w:"Dominant no.1 through the 2000s with four Olympic golds and 19 world titles, famous for retiring unbeaten.",d:2004,q:"f48-97"},
+{n:"王皓",en:"Wang Hao",b:1983,r:124,c:"ath",role:"Table tennis · 3x Olympic silver + world champion",tag:"Table tennis",s:"18 world titles",w:"Three-time Olympic singles silver medalist and multiple world champion, later coach of Fan Zhendong and Ma Long.",d:2004,q:"f50-96"},
+{n:"丁宁",en:"Ding Ning",b:1990,r:125,c:"ath",role:"Table tennis · Grand Slam champion",tag:"Table tennis",s:"3 Olympic golds + Grand Slam",w:"Grand Slam winner and three-time Olympic champion, now deputy of the Beijing sports bureau and IOC member.",d:2011,q:"f55-93"},
+{n:"李晓霞",en:"Li Xiaoxia",b:1988,r:126,c:"ath",role:"Table tennis · Grand Slam champion",tag:"Table tennis",s:"3 Olympic golds + Grand Slam",w:"London 2012 singles champion and career Grand Slam winner, the power-hitting anchor of the 2010s women's team.",d:2008,q:"f91-84"},
+{n:"林丹",en:"Lin Dan",b:1983,r:127,c:"ath",role:"Badminton · 2x Olympic champion",tag:"Badminton",s:"2 Olympic golds + 20 world titles",w:"Two-time Olympic champion (2008, 2012) and 20-time world titleholder, widely ranked the greatest badminton player ever.",d:2004,q:"f52-94"},
+{n:"李玲蔚",en:"Li Lingwei",b:1964,r:128,c:"ath",role:"Badminton · world champion era",tag:"Badminton",s:"13 world major titles",w:"World champion 13 times in the 1980s, later a senior IOC member and international federation official.",d:1983,q:"f51-94"},
+{n:"赵芸蕾",en:"Zhao Yunlei",b:1986,r:129,c:"ath",role:"Badminton · 2x Olympic gold",tag:"Badminton",s:"2 Olympic golds in 1 Games",w:"Won mixed and women's doubles gold at London 2012, the first badminton player with two golds at one Games.",d:2011,q:"f68-86"},
+{n:"陈雨菲",en:"Chen Yufei",b:1998,r:130,c:"ath",role:"Badminton · women's singles No.1",tag:"Badminton",s:"Tokyo singles gold",w:"Tokyo 2020 women's singles champion and former world No.1, the anchor of the post-Li era.",d:2017,q:"f70-86"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"王祉怡",en:"Wang Zhiyi",b:2000,r:131,c:"ath",role:"Badminton · women's singles",tag:"Badminton",s:"2022 Asian Games gold",w:"Women's singles player who broke into the world top five, winning the 2022 Asian Games title and multiple BWF World Tour events.",d:2022,q:"f56-91"},
+{n:"陈清晨",en:"Chen Qingchen",b:1997,r:132,c:"ath",role:"Badminton · doubles world champion",tag:"Badminton",s:"2 world titles + Paris silver",w:"Doubles world champion with Jia Yifan and Paris 2024 silver medalist, the loud half of China's top women's pair.",d:2016,q:"f61-88"},
+{n:"贾一凡",en:"Jia Yifan",b:1997,r:133,c:"ath",role:"Badminton · doubles world champion",tag:"Badminton",s:"2 world titles + Paris silver",w:"World champion doubles player partnering Chen Qingchen, with multiple World Tour Super 1000 titles.",d:2017,q:"f90-82"},
+{n:"何冰娇",en:"He Bingjiao",b:1997,r:134,c:"ath",role:"Badminton · women's singles",tag:"Badminton",s:"Paris 2024 singles silver",w:"Paris 2024 singles silver medalist, consistent top-four presence through the Olympic cycle.",d:2018,q:"f57-90"},
+{n:"吴易昺",en:"Wu Yibing",b:1999,r:135,c:"ath",role:"Tennis · ATP title winner",tag:"Tennis",s:"1st Chinese male ATP champion",w:"First Chinese man to win an ATP Tour title (Dallas 2023) and to reach a Grand Slam main draw, a milestone for Chinese men's tennis.",d:2023,q:"f78-80"},
+{n:"商竣程",en:"Juncheng Shang",b:2005,r:136,c:"ath",role:"Tennis · ATP Next Gen",tag:"Tennis",s:"Youngest Chinese ATP winner",w:"Youngest Chinese man to win a tour-level match; top-100 ranked in 2024 while still a teenager.",d:2024,q:"f70-83"},
+{n:"王欣瑜",en:"Wang Xinyu",b:2001,r:137,c:"ath",role:"Tennis · doubles champion",tag:"Tennis",s:"Paris mixed-doubles silver",w:"Paris 2024 mixed-doubles silver medalist and women's doubles champion at Roland Garros 2023.",d:2023,q:"f88-83"},
+{n:"张之臻",en:"Zhang Zhizhen",b:1996,r:138,c:"ath",role:"Tennis · ATP top-50",tag:"Tennis",s:"1st Chinese male in ATP top 50",w:"First Chinese man inside the ATP top 50 (2023), with wins over top-10 players and deep Slam runs.",d:2023,q:"f54-90"},
+{n:"晏紫",en:"Yan Zi",b:1984,r:139,c:"ath",role:"Tennis · Grand Slam doubles champion",tag:"Tennis",s:"2 major doubles titles",w:"Wimbledon and Australian Open doubles champion (2006) with Zheng Jie, China's first major titles in tennis.",d:2006,q:"f76-79"},
+{n:"郑洁",en:"Zheng Jie",b:1983,r:140,c:"ath",role:"Tennis · 2x Grand Slam semifinalist",tag:"Tennis",s:"2 major singles SFs",w:"Twice a Grand Slam singles semifinalist (Wimbledon 2008, Australian Open 2010) and a doubles major champion.",d:2005,q:"f86-83"},
+{n:"叶诗文",en:"Ye Shiwen",b:1996,r:141,c:"ath",role:"Swimming · 2x Olympic gold",tag:"Swimming",s:"2 Olympic golds at 16",w:"Won 400m IM gold at London 2012 at 16 with a final leg faster than the men's winner, plus 200m IM gold.",d:2012,q:"f58-88"},
+{n:"罗雪娟",en:"Luo Xuejuan",b:1984,r:142,c:"ath",role:"Swimming · Olympic 100m breaststroke gold",tag:"Swimming",s:"Athens 100m breaststroke gold",w:"Athens 2004 breaststroke champion, China's only swimming gold that Games, later an international aquatics official.",d:2004,q:"f61-86"},
+{n:"焦刘洋",en:"Jiao Liuyang",b:1990,r:143,c:"ath",role:"Swimming · 200m fly Olympic gold",tag:"Swimming",s:"London 2012 fly gold",w:"200m butterfly champion at London 2012 after silver in Beijing, setting an Olympic record.",d:2012,q:"f63-86"},
+{n:"刘湘",en:"Liu Xiang",b:1996,r:144,c:"ath",role:"Swimming · 50m back world record",tag:"Swimming",s:"World record 50m back",w:"Former 50m backstroke world-record holder (2017) and multiple Asian Games sprint titles.",d:2017,q:"f38-99"},
+{n:"覃海洋",en:"Qin Haiyang",b:1999,r:145,c:"ath",role:"Swimming · breaststroke world champion",tag:"Swimming",s:"3 world golds + WR",w:"Broke the 200m breaststroke world record in 2023, winning three world titles that year.",d:2023,q:"f91-81"},
+{n:"汪顺",en:"Wang Shun",b:1994,r:146,c:"ath",role:"Swimming · 200m IM Olympic gold",tag:"Swimming",s:"Tokyo 200m IM gold",w:"Tokyo 2020 individual medley champion, China's first men's swimming IM gold, with multiple Asian records.",d:2021,q:"f64-84"},
+{n:"吴敏霞",en:"Wu Minxia",b:1985,r:147,c:"ath",role:"Diving · 5x Olympic gold",tag:"Diving",s:"5 Olympic golds, 7 medals",w:"Five Olympic golds across four Games (2004-2016), the most decorated female Olympic diver in history.",d:2004,q:"f33-99"},
+{n:"陈若琳",en:"Chen Ruolin",b:1996,r:148,c:"ath",role:"Diving · 5x Olympic gold",tag:"Diving",s:"5 Olympic golds",w:"Five Olympic platform golds 2008-2016, later a national-team coach for champions like Quan Hongchan.",d:2008,q:"f58-87"},
+{n:"何姿",en:"He Zi",b:1990,r:149,c:"ath",role:"Diving · Olympic 3m silver + world gold",tag:"Diving",s:"4 Olympic + 7 world medals",w:"Three-meter springboard world champion and multiple Olympic medalist across two Games.",d:2012,q:"f66-83"},
+{n:"王宗源",en:"Wang Zongyuan",b:2001,r:150,c:"ath",role:"Diving · synchro Olympic gold",tag:"Diving",s:"Paris synchro + individual gold",w:"Won Paris 2024 3m individual and synchro golds, leading the post-Shi era of Chinese springboard diving.",d:2021,q:"f92-79"},
+{n:"邹敬园",en:"Zou Jingyuan",b:1998,r:151,c:"ath",role:"Gymnastics · parallel bars champion",tag:"Gymnastics",s:"2 Olympic PB golds",w:"Parallel-bars champion in Tokyo and Paris with execution scores near 10, considered the event's best ever.",d:2021,q:"f58-86"},
+{n:"管晨辰",en:"Guan Chenchen",b:2004,r:152,c:"ath",role:"Gymnastics · balance beam gold",tag:"Gymnastics",s:"Tokyo balance-beam gold",w:"Tokyo 2020 balance-beam champion at 16, executing the hardest beam dismount of the final.",d:2021,q:"f50-89"},
+{n:"刘洋",en:"Liu Yang",b:1994,r:153,c:"ath",role:"Gymnastics · rings champion",tag:"Gymnastics",s:"2 Olympic rings golds",w:"Rings champion in Tokyo and Paris, the first Chinese man to defend an apparatus Olympic title in decades.",d:2021,q:"f85-80"},
+{n:"肖若腾",en:"Xiao Ruoteng",b:1996,r:154,c:"ath",role:"Gymnastics · all-around world champion",tag:"Gymnastics",s:"World AA champion + 2 OG medals",w:"2017 world all-around champion and multiple Olympic medalist, the anchor of the men's team through two cycles.",d:2017,q:"f89-79"},
+{n:"马燕红",en:"Ma Yanhong",b:1963,r:155,c:"ath",role:"Gymnastics · China's first gymnastics gold",tag:"Gymnastics",s:"1979 world champion",w:"China's first world gymnastics champion (1979, uneven bars), with a move named after her in the Code of Points.",d:1979,q:"f96-75"},
+{n:"李宁",en:"Li Ning",b:1963,r:156,c:"ath",role:"Gymnastics · 3x Olympic gold + founder",tag:"Gymnastics",s:"3 Olympic golds + Li-Ning brand",w:"Won three golds at Los Angeles 1984 (six medals total), then founded the Li-Ning sportswear company.",d:1984,q:"f64-82"},
+{n:"许海峰",en:"Xu Haifeng",b:1957,r:157,c:"ath",role:"Shooter · China's first Olympic gold",tag:"Shooting",s:"China's 1st Olympic gold (1984)",w:"Won China's first-ever Olympic gold medal (pistol, Los Angeles 1984) and later coached national champions.",d:1984,q:"f52-88"},
+{n:"杨倩",en:"Yang Qian",b:2000,r:158,c:"ath",role:"Shooter · first Tokyo gold",tag:"Shooting",s:"Tokyo 1st gold of the Games",w:"Won the first gold of the Tokyo Games (10m air rifle) at 21, adding a second title in the mixed team event.",d:2021,q:"f59-84"},
+{n:"盛李豪",en:"Sheng Lihao",b:2004,r:159,c:"ath",role:"Shooter · Paris 10m air rifle gold",tag:"Shooting",s:"2 golds at Paris 2024",w:"Won 10m air rifle gold at Paris 2024 at 19, setting an Olympic record in qualification.",d:2024,q:"f60-82"},
+{n:"杜丽",en:"Du Li",b:1982,r:160,c:"ath",role:"Shooter · 2x Olympic gold",tag:"Shooting",s:"2 Olympic golds (2004, 2008)",w:"Air-rifle champion at Athens 2004 and Beijing 2008, now a national-team coach after four Games.",d:2004,q:"f90-77"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"聂卫平",en:"Nie Weiping",b:1952,r:161,c:"ath",role:"Go · China's first international hero",tag:"Go",s:"3 straight Japan-China wins",w:"Beat Japan's top players in three straight Japan-China Super Go matches (1984-88), sparking China's Go boom.",d:1985,q:"f50-88"},
+{n:"常昊",en:"Chang Hao",b:1976,r:162,c:"ath",role:"Go · world champion",tag:"Go",s:"3 world titles",w:"World champion in 2007 after three final losses, leading the post-Nie generation of Chinese Go.",d:2005,q:"f96-73"},
+{n:"古力",en:"Gu Li",b:1983,r:163,c:"ath",role:"Go · 8x world champion",tag:"Go",s:"8 world titles",w:"Won eight world titles through the 2000s, China's most-titled Go player of his era.",d:2006,q:"f91-76"},
+{n:"时越",en:"Shi Yue",b:1991,r:164,c:"ath",role:"Go · world champion",tag:"Go",s:"1 world title",w:"Go board champion (2013) in the middle of China's run of world titles, later a steady league player and commentator.",d:2013,q:"f82-80"},
+{n:"丁立人",en:"Ding Liren",b:1992,r:165,c:"ath",role:"Chess · world champion",tag:"Chess",s:"World Chess Champion 2023",w:"Classical world chess champion (2023-24), the first Chinese man to hold the title after a record unbeaten streak.",d:2023,q:"f67-79"},
+{n:"居文君",en:"Ju Wenjun",b:1991,r:166,c:"ath",role:"Chess · women's world champion",tag:"Chess",s:"4x women's world champion",w:"Women's world chess champion since 2018, defending the title three times in matches.",d:2018,q:"f36-93"},
+{n:"侯逸凡",en:"Hou Yifan",b:1994,r:167,c:"ath",role:"Chess · youngest women's world champion",tag:"Chess",s:"4x women's world champion",w:"Youngest-ever women's world champion at 16, holding four titles; now a Rhodes Scholar and professor.",d:2010,q:"f37-92"},
+{n:"赵心童",en:"Zhao Xintong",b:1997,r:168,c:"ath",role:"Snooker · UK Championship winner",tag:"Snooker",s:"UK Championship 2021",w:"Won the 2021 UK Championship as a qualifier-ranked outsider, China's top snooker hope post-Ding.",d:2021,q:"f64-80"},
+{n:"吕小军",en:"Lü Xiaojun",b:1984,r:169,c:"ath",role:"Weightlifting · 3x Olympic gold",tag:"Weightlifting",s:"3 Olympic golds",w:"Three-time Olympic champion (2012, 2020, 2016 silver corrected by DQ) at 77kg, world-record holder, and a cult figure among Western lifters.",d:2012,q:"f58-82"},
+{n:"邹市明",en:"Zou Shiming",b:1981,r:170,c:"ath",role:"Boxing · 2x Olympic gold",tag:"Boxing",s:"2 Olympic golds + 3 world amateur titles",w:"Two Olympic golds (2008, 2012) and a professional world title, China's boxing pioneer.",d:2008,q:"f63-80"},
+{n:"孙一文",en:"Sun Yiwen",b:1992,r:171,c:"ath",role:"Fencing · épée Olympic gold",tag:"Fencing",s:"Tokyo épée gold",w:"Won individual épée gold at Tokyo 2020, China's first in the weapon, on a final-touch decider.",d:2021,q:"f91-74"},
+{n:"龙清泉",en:"Long Qingquan",b:1990,r:172,c:"ath",role:"Weightlifting · 2x Olympic gold",tag:"Weightlifting",s:"2 Olympic golds + WR",w:"Beijing 2008 champion at 56kg, returning in Rio 2016 to set a world record total after an eight-year gap.",d:2008,q:"f68-77"},
+{n:"石智勇",en:"Shi Zhiyong",b:1993,r:173,c:"ath",role:"Weightlifting · 2x Olympic gold",tag:"Weightlifting",s:"2 Olympic golds + 3 WRs",w:"Back-to-back Olympic champion at 69kg and 73kg (2016, 2021) with multiple world records to his name.",d:2016,q:"f58-81"},
+{n:"刘虹",en:"Liu Hong",b:1987,r:174,c:"ath",role:"Race walker · Olympic + 4x world champion",tag:"Race walking",s:"Olympic gold + 4 world titles",w:"World 20km race-walk record holder and Tokyo Olympic champion with four world titles across a 15-year career.",d:2015,q:"f90-73"},
+{n:"王镇",en:"Wang Zhen",b:1991,r:175,c:"ath",role:"Race walker · Olympic champion",tag:"Race walking",s:"Rio 20km walk gold",w:"Rio 2016 20km champion, part of China's dominant race-walking squad of the 2010s.",d:2016,q:"f84-76"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"段永平",en:"Duan Yongping",b:1961,r:176,c:"biz",role:"Serial founder · BBK/OPPO/vivo lineage",tag:"Consumer electronics",s:"Behind OPPO, vivo and BBK",w:"Low-profile founder whose BBK lineage produced OPPO, vivo and OnePlus, and a famed value investor since moving to the US.",d:1995,q:"f38-92"},
+{n:"陈明永",en:"Tony Chen",b:1969,r:177,c:"biz",role:"OPPO founder · CEO",tag:"Consumer electronics",s:"OPPO: top-5 phone brand",w:"Founder and CEO of OPPO, keeping it a top-five global phone brand through shifting markets.",d:2004,q:"f47-88"},
+{n:"沈炜",en:"Shen Wei",b:1972,r:178,c:"biz",role:"vivo founder · CEO",tag:"Consumer electronics",s:"vivo: top-5 phone brand",w:"Founder and CEO of vivo, which holds top-five global phone share and led foldable and imaging R&D.",d:2009,q:"f62-80"},
+{n:"卢伟冰",en:"Lu Weibing",b:1977,r:179,c:"biz",role:"Xiaomi Group president",tag:"Consumer electronics",s:"Runs Xiaomi phone + Redmi",w:"President of Xiaomi Group, running the global phone business and its Africa-to-Europe expansion since 2019.",d:2019,q:"f55-82"},
+{n:"余承东",en:"Richard Yu",b:1969,r:180,c:"biz",role:"Huawei consumer/executive board",tag:"Consumer electronics",s:"Huawei consumer BG architect",w:"Huawei's consumer-business chairman, driving Mate phones, HarmonyOS and now automotive efforts.",d:2012,q:"f51-84"},
+{n:"徐雷",en:"Xu Lei",b:1974,r:181,c:"biz",role:"JD.com former CEO",tag:"E-commerce",s:"JD CEO 2021-23",w:"Former JD.com CEO who ran retail through the pandemic years, returning to vice-chairman in 2023.",d:2021,q:"f27-96"},
+{n:"许冉",en:"Sandy Xu",b:1979,r:182,c:"biz",role:"JD.com CEO",tag:"E-commerce",s:"JD CEO since 2023",w:"JD.com CEO since 2023, previously CFO; leads its low-price strategy and supply-chain rebuild.",d:2023,q:"f89-74"},
+{n:"陈磊",en:"Chen Lei",b:1979,r:183,c:"biz",role:"Pinduoduo co-CEO",tag:"E-commerce",s:"PDD co-CEO",w:"Co-CEO of PDD Holdings, running the platform that overtook Alibaba in annual revenue growth in 2023-24.",d:2020,q:"f31-94"},
+{n:"戴珊",en:"Traci Dai",b:1975,r:184,c:"biz",role:"Taobao/Tmall president",tag:"E-commerce",s:"Taobao Tmall head 2022-23",w:"One of Alibaba's '18 founders', ran Taobao-Tmall through the post-pandemic reform years.",d:2022,q:"f85-76"},
+{n:"蒋凡",en:"Jiang Fan",b:1985,r:185,c:"biz",role:"Alibaba e-commerce head",tag:"E-commerce",s:"Runs Ali international commerce",w:"Now leads Alibaba's international arm (AliExpress, Lazada), rising back to partner after the 2020 incident.",d:2013,q:"f50-85"},
+{n:"吴泳铭",en:"Eddie Wu",b:1975,r:186,c:"biz",role:"Alibaba Group CEO",tag:"E-commerce",s:"Alibaba CEO + CTO",w:"Alibaba Group CEO since 2023, refocusing the group on core commerce and cloud-AI.",d:2023,q:"f35-91"},
+{n:"章泽天",en:"Zhang Zetian",b:1993,r:187,c:"biz",role:"Investor · philanthropist",tag:"Investment",s:"Active angel investor",w:"Photographed at Tsinghua as the 'milk-tea sister', now a serious art and tech investor and LSE affiliate.",d:2015,q:"f63-76"},
+{n:"李想",en:"Li Xiang",b:1981,r:188,c:"biz",role:"Li Auto founder · CEO",tag:"EV",s:"Li Auto: profit among new EVs",w:"Founded Li Auto after car-site Autohome; among new Chinese EV makers his company led on profitability.",d:2015,q:"f93-70"},
+{n:"李斌",en:"William Li",b:1974,r:189,c:"biz",role:"NIO founder · CEO",tag:"EV",s:"NIO: battery-swap network",w:"Founded NIO in 2014, building the battery-swap and premium-EV model with global listings and racing roots.",d:2014,q:"f39-88"},
+{n:"何小鹏",en:"He Xiaopeng",b:1977,r:190,c:"biz",role:"XPeng founder · CEO",tag:"EV",s:"XPeng: flying cars + EVs",w:"Sold UCWeb to Alibaba, then founded XPeng; now also developing flying cars via XPeng AeroHT.",d:2014,q:"f81-76"},
+{n:"朱江明",en:"Zhu Jiangming",b:1967,r:191,c:"biz",role:"Leapmotor founder",tag:"EV",s:"Leapmotor: budget EV tech",w:"Founded Leapmotor in 2015; its cost-led platform drew a Stellantis investment and global JV in 2024.",d:2015,q:"f42-88"},
+{n:"尹同跃",en:"Yin Tongyue",b:1962,r:192,c:"biz",role:"Chery chairman",tag:"Auto",s:"Chery: China's No.1 exporter",w:"Chaired Chery through two decades to become China's top car exporter, with 2024 IPO plans realized.",d:1997,q:"f84-75"},
+{n:"魏建军",en:"Wei Jianjun",b:1964,r:193,c:"biz",role:"Great Wall Motor chairman",tag:"Auto",s:"GWM: pickup + SUV leader",w:"Chaired Great Wall Motor from a township factory to a global SUV and pickup maker with overseas plants.",d:1990,q:"f80-76"},
+{n:"安聪慧",en:"An Conghui",b:1969,r:194,c:"biz",role:"Geely president · Zeekr chair",tag:"Auto",s:"Geely · Zeekr architect",w:"Long-time Geely president who built the CMA platform and incubated Zeekr into a listed brand.",d:2010,q:"f28-93"},
+{n:"竺延风",en:"Zhu Yanfeng",b:1961,r:195,c:"biz",role:"Dongfeng Motor chairman",tag:"Auto",s:"Dongfeng: state auto leader",w:"Chaired Dongfeng Motor through the EV transition years, including the Voyah premium EV launch.",d:2020,q:"f81-75"},
+{n:"周曦",en:"Zhou Xi",b:1981,r:196,c:"biz",role:"CloudWalk founder",tag:"AI",s:"CloudWalk: GAN-based vision",w:"Founded CloudWalk in Chongqing, one of the 'AI four tigers', now profitable in vision and finance AI.",d:2015,q:"f86-73"},
+{n:"印奇",en:"Yin Qi",b:1988,r:197,c:"biz",role:"Megvii founder · CEO",tag:"AI",s:"Megvii: facial recognition at scale",w:"Co-founded Megvii (Face++) after Tsinghua, leading China's computer-vision platform business.",d:2011,q:"f84-74"},
+{n:"王慧文",en:"Wang Huiwen",b:1978,r:198,c:"biz",role:"Meituan co-founder",tag:"Local services",s:"Meituan co-founder + AI venture",w:"Meituan's No.2 until 2020, then founded Light-year AI (bought by Meituan in 2023) before health leave.",d:2010,q:"f71-72"},
+{n:"张旭豪",en:"Zhang Xuhao",b:1985,r:199,c:"biz",role:"Ele.me founder",tag:"Food delivery",s:"Ele.me founder, now investor",w:"Founded Ele.me in a dorm in 2008, sold to Alibaba in 2018 for USD 9.5B; now an active investor.",d:2008,q:"f50-80"},
+{n:"程维",en:"Cheng Wei",b:1983,r:200,c:"biz",role:"DiDi founder · CEO",tag:"Mobility",s:"DiDi: 500M+ users",w:"Founded DiDi in 2012, absorbing Uber China in 2016; relaunched after the 2021 regulatory reset.",d:2012,q:"f25-93"},
+{n:"柳青",en:"Jean Liu",b:1978,r:201,c:"biz",role:"DiDi president",tag:"Mobility",s:"DiDi president since 2014",w:"DiDi president since 2014, steering the company through expansion and the 2021-22 delisting reset.",d:2014,q:"f65-72"},
+{n:"刘庆峰",en:"Liu Qingfeng",b:1973,r:202,c:"biz",role:"iFlytek founder · chairman",tag:"AI",s:"iFlytek: speech-AI leader",w:"Founded iFlytek in 1999 as a Tsinghua PhD spinoff; its speech models now serve education and healthcare at scale.",d:1999,q:"f79-75"},
+{n:"徐立",en:"Xu Li",b:1978,r:203,c:"biz",role:"SenseTime CEO",tag:"AI",s:"SenseTime: CV at scale",w:"SenseTime CEO through its Hong Kong listing (2021) and the large-model pivot to SenseNova.",d:2014,q:"f38-86"},
+{n:"戴威",en:"Dai Wei",b:1991,r:204,c:"biz",role:"Ofo founder",tag:"Mobility",s:"Ofo: rise and collapse",w:"Founded ofo in 2014; the bike-sharing icon collapsed under debt by 2019, now a cautionary startup tale.",d:2015,q:"f88-70"},
+{n:"胡玮炜",en:"Hu Weiwei",b:1982,r:205,c:"biz",role:"Mobike founder",tag:"Mobility",s:"Mobike: sold to Meituan",w:"Founded Mobike in 2015 and sold it to Meituan in 2018 for USD 2.7B, popularizing dockless biking.",d:2015,q:"f93-68"},
+{n:"陈生强",en:"Chen Shengqiang",b:1976,r:206,c:"biz",role:"JD Digits ex-CEO",tag:"Fintech",s:"JD Digits: fintech at scale",w:"Built JD Digits (JD Technology) into a fintech-and-cloud arm before stepping back to strategy in 2021.",d:2013,q:"f56-76"},
+{n:"计葵生",en:"Greg Gibbon",b:1970,r:207,c:"biz",role:"Lufax chairman",tag:"Fintech",s:"Lufax: wealth-tech listing",w:"Led Lufax, the Ping An fintech spinoff, to a 2020 NYSE listing and its regulated pivot.",d:2011,q:"f69-70"},
+{n:"张近东",en:"Zhang Jindong",b:1963,r:208,c:"biz",role:"Suning founder",tag:"Retail",s:"Suning: retail empire retrench",w:"Founded Suning in 1990, built China's top appliance chain, then fought debt restructuring after 2021.",d:1990,q:"f34-86"},
+{n:"宿华",en:"Su Hua",b:1982,r:209,c:"biz",role:"Kuaishou co-founder · chairman",tag:"Short video",s:"Kuaishou: 300M+ DAU",w:"Co-founded Kuaishou and chaired it through its 2021 IPO; stepped back to non-exec roles in stages.",d:2011,q:"f39-85"},
+{n:"程一笑",en:"Cheng Yixiao",b:1985,r:210,c:"biz",role:"Kuaishou CEO",tag:"Short video",s:"Kuaishou CEO + product",w:"Kuaishou's CEO and product brain, driving its e-commerce and overseas (Kwai) growth.",d:2013,q:"f41-83"},
+{n:"王小川",en:"Wang Xiaochuan",b:1978,r:211,c:"biz",role:"Sogou founder · Baiyuan AI",tag:"AI",s:"Sogou exit, then AI health",w:"Ran Sogou for two decades to its Tencent acquisition (2020); now building Baiyuan.ai medical LLM.",d:2005,q:"f21-93"},
+{n:"周鸿祎",en:"Zhou Hongyi",b:1970,r:212,c:"biz",role:"360 founder",tag:"Security",s:"360: consumer security + LLM",w:"Founded 360, China's dominant free antivirus, now pitching its own large-model stack.",d:2006,q:"f97-63"},
+{n:"龚宇",en:"Gong Yu",b:1968,r:213,c:"biz",role:"iQIYI founder · CEO",tag:"Streaming",s:"iQIYI: 100M+ subs streamer",w:"Founder-CEO of iQIYI since 2010, leading China's biggest long-form streamer to its first profit year (2023).",d:2010,q:"f53-76"},
+{n:"孙东旭",en:"Sun Dongxu",b:1976,r:214,c:"biz",role:"East Buy ex-CEO",tag:"E-commerce",s:"East Buy CEO through 2023",w:"Ran New Oriental's East Buy until the 2023 mooncake affair, before stepping down in the shakeup.",d:2021,q:"f68-69"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"王兴兴",en:"Wang Xingxing",b:1990,r:215,c:"biz",role:"Unitree Robotics founder",tag:"Robotics",s:"Unitree: robots going viral",w:"Founded Unitree in 2016; its sub-RMB 10K quadrupeds and 2025 Kung Fu humanoid clips made it a global robotics star.",d:2016,q:"f55-75"},
+{n:"周剑",en:"Zhou Jian",b:1980,r:216,c:"biz",role:"UBTECH founder",tag:"Robotics",s:"UBTECH: humanoid robots",w:"Founded UBTECH in 2012, putting humanoids from Walker to education kits into homes and labs.",d:2012,q:"f55-74"},
+{n:"李泽湘",en:"Li Zexiang",b:1961,r:217,c:"biz",role:"Robotics professor · DJY investor",tag:"Robotics",s:"HKUST prof, incubated DJI",w:"HKUST professor whose lab and investments incubated DJI and a generation of hardware founders.",d:1999,q:"f49-78"},
+{n:"张邦鑫",en:"Zhang Bangxin",b:1980,r:218,c:"biz",role:"TAL Education founder",tag:"Education",s:"TAL: tutoring giant",w:"Founded TAL Education in 2003, steering it from K-12 tutoring to tech after the 2021 double-reduction policy.",d:2003,q:"f50-76"},
+{n:"俞敏洪",en:"Yu Minhong",b:1962,r:219,c:"biz",role:"New Oriental founder",tag:"Education",s:"New Oriental + East Buy pivot",w:"Founded New Oriental in 1993, rebuilt it around livestream e-commerce (East Buy) after the tutoring collapse.",d:1993,q:"f22-90"},
+{n:"周受资",en:"Chew Shou Zi",b:1983,r:220,c:"biz",role:"TikTok CEO",tag:"Platform",s:"TikTok CEO through US scrutiny",w:"Singaporean chief executive of TikTok since 2021, its face through US divest-or-ban hearings.",d:2021,q:"f40-80"},
+{n:"梁建章",en:"Liang Jianzhang",b:1969,r:221,c:"biz",role:"Trip.com founder · demographer",tag:"Travel",s:"Trip.com founder",w:"Founded Trip.com (Ctrip) in 1999 and has since become a prominent economist-demographer on population policy.",d:1999,q:"f27-88"},
+{n:"李国庆",en:"Li Guoqing",b:1964,r:222,c:"biz",role:"Dangdang founder",tag:"E-commerce",s:"Dangdang founder",w:"Co-founded book e-tailer Dangdang in 1999; now a livestream bookseller after leaving the board.",d:1999,q:"f40-80"},
+{n:"喻华峰",en:"Yu Huafeng",b:1972,r:223,c:"biz",role:"Dingdong founder",tag:"E-commerce",s:"Dingdong fresh grocery",w:"Runs Dingdong Maicai, the fresh-grocery delivery service that outlasted the 2021 subsidy wars and turned its first profits.",d:2017,q:"f78-71"},
+{n:"徐正",en:"Xu Zheng",b:1977,r:224,c:"biz",role:"Missfresh ex-CEO",tag:"E-commerce",s:"Missfresh: blitz collapse",w:"Co-founded Missfresh, the instant-delivery pioneer that crashed to bankruptcy protection in 2022.",d:2014,q:"f81-68"},
+{n:"王宁",en:"Wang Ning",b:1987,r:225,c:"biz",role:"Pop Mart founder · CEO",tag:"Consumer",s:"Pop Mart: blind-box empire",w:"Founded Pop Mart in 2010, building blind-box collectibles (Labubu) into a global licensing machine.",d:2010,q:"f47-76"},
+{n:"叶国富",en:"Ye Guofu",b:1977,r:226,c:"biz",role:"MINISO founder",tag:"Consumer",s:"MINISO: 6K+ global stores",w:"Founded MINISO in 2013, a RMB 10-shop chain that reached thousands of stores worldwide and bought Forever 21's China ops.",d:2013,q:"f82-66"},
+{n:"聂云宸",en:"Nie Yunchen",b:1991,r:227,c:"biz",role:"HEYTEA founder",tag:"Consumer",s:"HEYTEA: premium tea chain",w:"Founded HEYTEA at 21; the new-style tea brand now valued in the billions with global franchises.",d:2012,q:"f27-86"},
+{n:"张小龙",en:"Allen Zhang",b:1969,r:228,c:"biz",role:"WeChat creator",tag:"Platform",s:"WeChat: 1.3B users",w:"Creator of WeChat (2011) and Foxmail; leads WeChat group at Tencent, famously media-shy.",d:1997,q:"f43-78"},
+{n:"汤道生",en:"Dowson Tang",b:1972,r:229,c:"biz",role:"Tencent CSIG president",tag:"Cloud",s:"Tencent cloud + AI lead",w:"President of Tencent's cloud-and-industry group, driving its AI and enterprise business.",d:2018,q:"f78-69"},
+{n:"刘炽平",en:"Martin Lau",b:1973,r:230,c:"biz",role:"Tencent president",tag:"Platform",s:"Tencent president since 2006",w:"Tencent's president since 2006, the dealmaker behind its investment portfolio and its biggest stake purchases.",d:2006,q:"f89-63"},
+{n:"任宇昕",en:"Mark Ren",b:1975,r:231,c:"biz",role:"Tencent COO",tag:"Platform",s:"Tencent COO + games",w:"Tencent COO overseeing the world's biggest games business by revenue and its e-sports and content arms.",d:2012,q:"f34-81"},
+{n:"张志东",en:"Tony Zhang",b:1972,r:232,c:"biz",role:"Tencent co-founder · CTO",tag:"Platform",s:"Tencent CTO 1998-2014",w:"Tencent co-founder and longtime CTO, architect of its early IM stack; now its honorary internet dean.",d:1998,q:"f64-66"},
+{n:"陈一丹",en:"Chen Yidan",b:1971,r:233,c:"biz",role:"Tencent co-founder · philanthropist",tag:"Philanthropy",s:"Tencent co-founder + WISE prize",w:"Tencent's chief administration founder, now running China's biggest education charity (one-yuan prizes).",d:1998,q:"f22-86"},
+{n:"曾李青",en:"Zeng Liqing",b:1975,r:234,c:"biz",role:"Tencent co-founder · investor",tag:"Venture",s:"Tencent co-founder turned VC",w:"Tencent co-founder (sales) turned prolific angel investor in gaming and connectivity startups.",d:1998,q:"f28-83"},
+{n:"杨元庆",en:"Yang Yuanqing",b:1964,r:235,c:"biz",role:"Lenovo chairman · CEO",tag:"Hardware",s:"Lenovo: No.1 PC maker",w:"Joined Lenovo as a salesman in 1989, leading it to become the world's largest PC maker and a global server force.",d:2001,q:"f71-71"},
+{n:"柳传志",en:"Liu Chuanzhi",b:1944,r:236,c:"biz",role:"Lenovo founder",tag:"Hardware",s:"Lenovo founder",w:"Founded Lenovo (from a guard room in 1984) and led its IBM PC acquisition in 2005.",d:1984,q:"f28-83"},
+{n:"郭为",en:"Guo Wei",b:1963,r:237,c:"biz",role:"Digital China founder",tag:"IT services",s:"Digital China: spinoff giant",w:"Founded Digital China from Lenovo's 2000 spinoff, building a cloud-and-distribution conglomerate.",d:2000,q:"f56-68"},
+{n:"吴军",en:"Wu Jun",b:1967,r:238,c:"biz",role:"Investor · author",tag:"Tech writing",s:"Author of 'On Top of Tides'",w:"Former Tencent VP and Google engineer whose tech-history books shaped Chinese tech reading.",d:2008,q:"f20-86"},
+{n:"刘江峰",en:"Liu Jiangfeng",b:1974,r:239,c:"biz",role:"Coolpad ex-CEO · 优点创始人",tag:"Hardware",s:"Multi-time phone CEO",w:"Serial phone executive (Huawei Honor, Coolpad) and founder of the fresh-food startup Yodian.",d:2013,q:"f51-70"},
+{n:"王峰",en:"Wang Feng",b:1970,r:240,c:"biz",role:"Blueoak (蓝港) founder",tag:"Gaming",s:"Blueoak + blockchain pivot",w:"Founded Linekong Interactive in 2007, one of China's early mobile-game studios, later pivoting it toward blockchain.",d:2007,q:"f53-70"},
+{n:"池宇峰",en:"Chi Yufeng",b:1971,r:241,c:"biz",role:"Perfect World founder",tag:"Gaming",s:"Perfect World: games + film",w:"Founded Perfect World in 2004, building it from MMOs into film and education before its listings.",d:2004,q:"f24-84"},
+{n:"史玉柱",en:"Shi Yuzhu",b:1962,r:242,c:"biz",role:"Giant Interactive founder",tag:"Gaming",s:"Giant: 征途 + melatonin ads",w:"Serial marketer behind Giant Interactive's ZT Online MMOs and the Naobaijin TV-ad empire, rebuilt after his 1990s computer-card venture collapsed.",d:2005,q:"f84-63"},
+{n:"求伯君",en:"Qiu Bojun",b:1964,r:243,c:"biz",role:"Kingsoft founder",tag:"Software",s:"WPS author, Kingsoft founder",w:"Wrote WPS alone in 1988; founded Kingsoft and mentored Lei Jun before retiring to travel.",d:1988,q:"f86-60"},
+{n:"冯军",en:"Feng Jun",b:1969,r:244,c:"biz",role:"Aigo founder",tag:"Hardware",s:"Aigo: USB +爱国者",w:"Founded Aigo in 1993 and made it China's best-known domestic USB and gadget brand of the 2000s.",d:1993,q:"f45-72"},
+{n:"贾跃亭",en:"Jia Yueting",b:1973,r:245,c:"biz",role:"Faraday Future founder",tag:"EV",s:"LeEco collapse, FF chase",w:"LeEco's founder whose 2016-17 debt collapse ended in Faraday Future's long EV struggle in the US.",d:2004,q:"f80-63"},
+{n:"戴雷",en:"Daniel Kirchert",b:1978,r:246,c:"biz",role:"Byton co-founder",tag:"EV",s:"Byton: EV dream deferred",w:"Co-founded the Byton EV startup, a well-funded venture that stalled before its first deliveries.",d:2017,q:"f88-59"},
+{n:"沈亚",en:"Shen Ya",b:1970,r:247,c:"biz",role:"Vipshop co-CEO",tag:"E-commerce",s:"Vipshop: discount profitability",w:"Co-leads Vipshop, the discount e-tailer famous for 20-plus straight profitable quarters.",d:2010,q:"f57-66"},
+{n:"陈欧",en:"Chen Ou",b:1983,r:248,c:"biz",role:"Jumei founder",tag:"E-commerce",s:"'I am Chen Ou' ads era",w:"Founded Jumei in 2010 with self-starring ads; later pivoted to short-video and film ventures.",d:2010,q:"f88-59"},
+{n:"姚劲波",en:"Yao Jinbo",b:1976,r:249,c:"biz",role:"58.com founder",tag:"Classifieds",s:"58.com: classifieds leader",w:"Founded 58.com in 2005, China's Craigslist-at-scale, later folding in Ganji and going private.",d:2005,q:"f81-61"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"王家卫",en:"Wong Kar-wai",b:1958,r:250,c:"star",role:"Film director",tag:"Film",s:"Grand Prix + 6 César nominations",w:"Hong Kong auteur of Chungking Express and In the Mood for Love, the first Chinese director to win Cannes' Best Director.",d:1990,q:"f69-66"},
+{n:"李安",en:"Ang Lee",b:1954,r:251,c:"star",role:"Film director",tag:"Film",s:"2 Best Director Oscars",w:"Two-time Oscar-winning director (Brokeback Mountain, Life of Pi) whose Crouching Tiger won the foreign-film Oscar.",d:1993,q:"f86-57"},
+{n:"姜文",en:"Jiang Wen",b:1963,r:252,c:"star",role:"Actor-director",tag:"Film",s:"Let the Bullets Fly: RMB 676M",w:"Actor-turned-director of In the Heat of the Sun and Let the Bullets Fly, a fixture of Chinese New Year cinema.",d:1995,q:"f34-75"},
+{n:"葛优",en:"Ge You",b:1957,r:253,c:"star",role:"Actor",tag:"Film",s:"First Chinese Cannes Best Actor",w:"First Chinese Cannes Best Actor (1994, To Live); his comedies with Feng Xiaogang defined an era.",d:1988,q:"f37-73"},
+{n:"陈道明",en:"Chen Daoming",b:1955,r:254,c:"star",role:"Actor",tag:"Film/TV",s:"National Book character actor",w:"Principled leading man from The Last Emperor to headline roles; president of the China Film Association.",d:1984,q:"f97-52"},
+{n:"李连杰",en:"Jet Li",b:1963,r:255,c:"star",role:"Martial-arts actor",tag:"Film",s:"Wushu champion turned star",w:"Five-time national wushu champion turned film star (Shaolin Temple, Once Upon a Time in China) and One Foundation founder.",d:1982,q:"f51-65"},
+{n:"甄子丹",en:"Donnie Yen",b:1963,r:256,c:"star",role:"Actor · martial arts",tag:"Film",s:"Ip Man franchise star",w:"Star and action director of the Ip Man series, later crossing into Hollywood (John Wick 4, Rogue One).",d:1984,q:"f90-54"},
+{n:"赵薇",en:"Zhao Wei (Vicki)",b:1976,r:257,c:"star",role:"Actress-director",tag:"Film/TV",s:"My Fair Princess to director",w:"Star of My Fair Princess and a director (So Young); fined and banned from the industry in 2021 for securities violations.",d:1998,q:"f23-79"},
+{n:"章子怡",en:"Zhang Ziyi",b:1979,r:258,c:"star",role:"Actress",tag:"Film",s:"3 BAFTA noms + Crouching Tiger",w:"Star of Crouching Tiger and Memoirs of a Geisha; Cate Blanchett called her generation's face of Chinese film.",d:1999,q:"f23-78"},
+{n:"巩俐",en:"Gong Li",b:1965,r:259,c:"star",role:"Actress",tag:"Film",s:"Venice Volpi Cup winner",w:"Muse of Zhang Yimou's early films and Venice Best Actress winner (1992); now a Singapore-based global festival figure.",d:1987,q:"f66-65"},
+{n:"梁朝伟",en:"Tony Leung",b:1962,r:260,c:"star",role:"Actor",tag:"Film",s:"Cannes Best Actor (2000)",w:"Cannes Best Actor for In the Mood for Love, with five Hong Kong Film Awards and a Venice lifetime award.",d:1982,q:"f30-76"},
+{n:"刘嘉玲",en:"Carina Lau",b:1965,r:261,c:"star",role:"Actress",tag:"Film/TV",s:"3 Hong Kong Film Awards",w:"Three-time Hong Kong Film Award winner and a fashion-scene fixture of Hong Kong cinema.",d:1986,q:"f89-53"},
+{n:"张曼玉",en:"Maggie Cheung",b:1964,r:262,c:"star",role:"Actress",tag:"Film",s:"Cannes + Berlin Best Actress",w:"The only Chinese actress to win both Cannes (2004) and Berlin (1992) Best Actress, star of Wong Kar-wai's classics.",d:1984,q:"f72-61"},
+{n:"周润发",en:"Chow Yun-fat",b:1955,r:263,c:"star",role:"Actor",tag:"Film",s:"3 Hong Kong Film Awards",w:"Star of A Better Tomorrow and Crouching Tiger; famous for pledging his fortune to charity.",d:1976,q:"f70-62"},
+{n:"张震",en:"Chang Chen",b:1976,r:264,c:"star",role:"Actor",tag:"Film",s:"4-time Golden Horse nominee",w:"Four-time Golden Horse nominee from Crouching Tiger to The Grandmaster, a rare cross-strait leading man.",d:1991,q:"f22-78"},
+{n:"舒淇",en:"Shu Qi",b:1976,r:265,c:"star",role:"Actress",tag:"Film",s:"3-time Golden Horse winner",w:"Three-time Golden Horse winner (including Best Actress for Somewhere) and a festival-circuit favorite.",d:1996,q:"f27-75"},
+{n:"徐克",en:"Tsui Hark",b:1950,r:266,c:"star",role:"Director · producer",tag:"Film",s:"Hong Kong new wave leader",w:"Leading light of the Hong Kong new wave (Once Upon a Time in China, Detective Dee) and a top producer.",d:1979,q:"f37-70"},
+{n:"尔冬升",en:"Yee Tung-shing",b:1957,r:267,c:"star",role:"Director",tag:"Film",s:"3 Golden Horse directorial wins",w:"Actor turned director of The Stool Pigeon, multiple Golden Horse winner; now a famed talent-show judge.",d:1986,q:"f93-50"},
+{n:"刘伟强",en:"Andrew Lau",b:1964,r:268,c:"star",role:"Director",tag:"Film",s:"Infernal Affairs director",w:"Directed Infernal Affairs (2002), remade by Scorsese as The Departed; a prolific HK genre director.",d:1990,q:"f69-62"},
+{n:"王宝强",en:"Wang Baoqiang",b:1984,r:269,c:"star",role:"Actor-director",tag:"Film",s:"RMB 2B+ actor-director",w:"From village extra to star of Lost in Thailand; his directorial debut earned RMB 2.2B at the box office.",d:2004,q:"f71-60"},
+{n:"刘昊然",en:"Liu Haoran",b:1997,r:270,c:"star",role:"Actor",tag:"Film/TV",s:"Detective Chinatown lead",w:"Young lead of the Detective Chinatown series and a Gen-Z favorite of literary adaptations.",d:2015,q:"f53-61"},
+{n:"张译",en:"Zhang Yi",b:1978,r:271,c:"star",role:"Actor",tag:"Film/TV",s:"3 Best Actor majors",w:"Triple-crown actor (Golden Rooster, Hundred Flowers, Golden Horse) of soldiers and everymen, from police thrillers to art-house hits.",d:2006,q:"f49-62"},
+{n:"吴磊",en:"Wu Lei",b:1999,r:272,c:"star",role:"Actor",tag:"Film/TV",s:"Child star to leading man",w:"Child actor at six in 'Home with Kids', now a leading man of blockbuster series such as 'The Long Ballad' and major films.",d:2005,q:"f75-58"},
+{n:"赵露思",en:"Zhao Lusi",b:1998,r:273,c:"star",role:"Actress",tag:"TV drama",s:"Rom-com queen of streaming",w:"Leads platform rom-coms, with back-to-back hits from 'Love Like the Galaxy' to 'Hidden Love' reaching global charts.",d:2016,q:"f91-49"},
+{n:"虞书欣",en:"Yu Shuxin",b:1995,r:274,c:"star",role:"Actress-idol",tag:"TV drama",s:"Variety-to-drama breakout",w:"Variety-show idol turned actress, leading 2022-24 costume hits and a fan-club economy.",d:2020,q:"f30-71"},
+{n:"白鹿",en:"Bai Lu",b:1994,r:275,c:"star",role:"Actress",tag:"TV drama",s:"3 consecutive hit dramas",w:"Star of back-to-back iQIYI/Tencent costume dramas and one of the most-cast young actresses.",d:2017,q:"f90-49"},
+{n:"迪丽热巴",en:"Dilireba",b:1992,r:276,c:"star",role:"Actress",tag:"TV drama",s:"Top Xinjiang-born star",w:"Xinjiang-born actress with tent-pole costume dramas and tens of millions of followers, a top-tier brand favorite.",d:2013,q:"f34-69"},
+{n:"王鹤棣",en:"Wang Hedi",b:1999,r:277,c:"star",role:"Actor-idol",tag:"TV drama",s:"Meteor Garden reboot lead",w:"Broke out with the Meteor Garden reboot, since holding onto drama and variety prominence.",d:2018,q:"f73-57"},
+{n:"檀健次",en:"Tan Jianci",b:1990,r:278,c:"star",role:"Actor · former idol",tag:"TV drama",s:"Under the Skin lead",w:"Former boy-band member whose lead roles (Under the Skin) made him a late-blooming hit actor.",d:2007,q:"f42-64"},
+{n:"刘宇宁",en:"Liu Yuning",b:1986,r:279,c:"star",role:"Singer-actor",tag:"Music/TV",s:"Livestream busker to leading man",w:"Street-livestream singer turned hit-making vocalist and costume-drama lead with a run of charting theme songs.",d:2016,q:"f24-72"},
+{n:"毛不易",en:"Mao Buyi",b:1994,r:280,c:"star",role:"Singer-songwriter",tag:"Music",s:"3 albums, every song charting",w:"Quiet balladeer whose debut hit 'Xiao Chou' and three albums made him the steadiest singer-songwriter of his cohort.",d:2017,q:"f29-70"},
+{n:"薛之谦",en:"Xue Zhiqian",b:1983,r:281,c:"star",role:"Singer-comedian",tag:"Music",s:"10+ arena tours",w:"Comic-honest songwriter with arena tours and a decade of viral singles, back after his 2017 storm.",d:2005,q:"f77-55"},
+{n:"张杰",en:"Zhang Jie (Jason)",b:1982,r:282,c:"star",role:"Singer",tag:"Music",s:"20M+ albums sold",w:"Talent-show winner turned stadium vocalist with over a dozen tours and state-gala mainstay status.",d:2004,q:"f29-70"},
+{n:"林俊杰",en:"JJ Lin",b:1981,r:283,c:"star",role:"Singer-songwriter",tag:"Music",s:"2 Golden Melody awards",w:"Singaporean Mandopop star of 'River South' and 'Cao Cao', two-time Golden Melody winner with a China-centric touring base.",d:2003,q:"f67-59"},
+{n:"王力宏",en:"Wang Leehom",b:1976,r:284,c:"star",role:"Singer-songwriter",tag:"Music",s:"Exiled from social media",w:"Once the model Chinese-American idol with four Golden Melody awards; his 2021 divorce scandal froze his career.",d:1995,q:"f94-46"},
+{n:"陶喆",en:"David Tao",b:1969,r:285,c:"star",role:"Singer-producer",tag:"Music",s:"Mandopop R&B pioneer",w:"The producer who introduced R&B to Mandopop in the late 1990s, influencing a generation of singers.",d:1997,q:"f34-66"},
+{n:"孙燕姿",en:"Stefanie Sun",b:1978,r:286,c:"star",role:"Singer",tag:"Music",s:"Golden Melody Best Newcomer",w:"Singaporean singer whose 2000s albums defined Mandopop; her 2022 return drew 240M livestream views.",d:2000,q:"f28-68"},
+{n:"梁静茹",en:"Fish Leong",b:1979,r:287,c:"star",role:"Singer",tag:"Music",s:"KTV staple ballads",w:"Malaysian-born ballad queen of the 2000s whose songs remain KTV fixtures across the Chinese world.",d:1999,q:"f69-57"},
+{n:"陈奕迅",en:"Eason Chan",b:1974,r:288,c:"star",role:"Singer",tag:"Music",s:"3 Golden Melody awards",w:"Hong Kong's premier male vocalist of the post-90s era with three Golden Melody Best Singer awards.",d:1995,q:"f39-63"},
+{n:"杨宗纬",en:"Aska Yang",b:1978,r:289,c:"star",role:"Singer",tag:"Music",s:"One-take vocal reputation",w:"Taiwan ballad specialist famous for raw, one-take vocal delivery in OSTs and live circuits.",d:2007,q:"f93-45"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"华晨宇",en:"Hua Chenyu",b:1990,r:290,c:"star",role:"Singer",tag:"Music",s:"2 concerts in one night record",w:"Eccentric vocalist and two-time talent-show champion whose stadium tours sell out within minutes.",d:2013,q:"f94-44"},
+{n:"李荣浩",en:"Li Ronghao",b:1985,r:291,c:"star",role:"Singer-songwriter",tag:"Music",s:"Golden Melody newcomer winner",w:"Producer-turned-singer whose breakout 'Young and Promising' made him a fixture songwriter for himself and others.",d:2013,q:"f65-58"},
+{n:"邓紫棋",en:"G.E.M.",b:1991,r:292,c:"star",role:"Singer-songwriter",tag:"Music",s:"Billion-stream 光年之外",w:"Hong Kong vocalist with billions of streams and a global-tour comeback after contract battles.",d:2008,q:"f70-55"},
+{n:"凤凰传奇",en:"Phoenix Legend",b:1998,r:293,c:"star",role:"Folk duo",tag:"Music",s:"广场舞 anthem makers",w:"The duo behind 'The Hottest Ethnic Trend', whose anthems anchor public-square dancing nationwide.",d:2005,q:"f75-53"},
+{n:"五月天",en:"Mayday",b:1997,r:294,c:"star",role:"Band",tag:"Music",s:"20+ years of stadium tours",w:"Taiwanese band selling out Beijing's Bird's Nest ten times over; the Mandopop touring benchmark.",d:1999,q:"f65-58"},
+{n:"告五人",en:"Accusefive",b:2017,r:295,c:"star",role:"Band",tag:"Music",s:"Streaming-era indie hitmakers",w:"Indie trio whose hit 'Lover, Miss You' made them streaming royalty before their first arena tour.",d:2017,q:"f41-61"},
+{n:"新裤子",en:"New Pants",b:1995,r:296,c:"star",role:"Band",tag:"Music",s:"你要跳舞吗 revival",w:"First-wave punk band revived by the 'The Big Band' TV show, now a festival headliner.",d:1998,q:"f80-49"},
+{n:"五条人",en:"Wutiaoren",b:2008,r:297,c:"star",role:"Band",tag:"Music",s:"乐队的夏天 darlings",w:"Hailang-made folk-punk storytellers whose broken-English charm made them variety stars.",d:2009,q:"f89-44"},
+{n:"刺猬",en:"Hedgehog (band)",b:2003,r:298,c:"star",role:"Band",tag:"Music",s:"noise-rock trio",w:"Beijing noise-rock trio with a 20-year catalog, revived for a new generation by festival TV and a beloved fan chant.",d:2005,q:"f85-46"},
+{n:"崔健",en:"Cui Jian",b:1961,r:299,c:"star",role:"Singer · rock pioneer",tag:"Music",s:"Father of Chinese rock",w:"Wrote 'Nothing to My Name' in 1986, founding Chinese rock; first rocker to play the Workers' Stadium, banned then canonized.",d:1986,q:"f52-54"},
+{n:"窦唯",en:"Dou Wei",b:1969,r:300,c:"star",role:"Singer · experimental",tag:"Music",s:"Black Dream era to ambient",w:"Frontman of Black Dream whose retreat into ambient experiment made him a cult figure.",d:1988,q:"f38-60"},
+{n:"何勇",en:"He Yong",b:1969,r:301,c:"star",role:"Singer",tag:"Music",s:"Magic Cube quartet era",w:"One of the Magic Cube generation whose album 'Garbage Dump' defined 1994's rock peak, later retreating from the stage.",d:1994,q:"f94-41"},
+{n:"张楚",en:"Zhang Chu",b:1968,r:302,c:"star",role:"Singer-songwriter",tag:"Music",s:"姐姐 anthem poet",w:"The poetic third of the Magic Cube rock trio, still touring his 1990s songbook and its era-defining laments.",d:1992,q:"f28-66"},
+{n:"罗大佑",en:"Lo Ta-yu",b:1954,r:303,c:"star",role:"Singer-songwriter",tag:"Music",s:"童年 composer",w:"Taiwan's protest-song patriarch whose 'Childhood' and 'Pearl of the Orient' shaped three generations.",d:1982,q:"f49-53"},
+{n:"李宗盛",en:"Jonathan Lee",b:1958,r:304,c:"star",role:"Singer-producer",tag:"Music",s:"Producer of an era",w:"The producer-writer behind half of Mandopop's canon, from 'Ghost Infatuation' to his own late hit 'Hill'.",d:1980,q:"f94-40"},
+{n:"周华健",en:"Emil Chau",b:1960,r:305,c:"star",role:"Singer",tag:"Music",s:"花心 generation",w:"Hong Kong-raised Taiwanese balladeer of the 1990s with 30-plus albums and duets across the Mandopop canon.",d:1987,q:"f75-49"},
+{n:"任贤齐",en:"Richie Jen",b:1966,r:306,c:"star",role:"Singer-actor",tag:"Music",s:"心太软 26M copies",w:"Sold 26 million albums on 'Too Soft-Hearted' alone, later a film character actor.",d:1990,q:"f88-43"},
+{n:"汪峰",en:"Wang Feng",b:1971,r:307,c:"star",role:"Singer-songwriter",tag:"Music",s:"飞得更高 stadium rock",w:"Stadium rocker and TV-voice coach whose 'Fly Higher' and later ballet-pop crossover kept him on stage.",d:1994,q:"f93-41"},
+{n:"朴树",en:"Pu Shu",b:1973,r:308,c:"star",role:"Singer-songwriter",tag:"Music",s:"平凡之路 late bloomer",w:"Reclusive songwriter of 'Life Like Summer Flowers' whose 'The Ordinary Road' became a streaming-era revival.",d:1999,q:"f27-63"},
+{n:"许巍",en:"Xu Wei",b:1968,r:309,c:"star",role:"Singer-songwriter",tag:"Music",s:"蓝莲花 pilgrimage rock",w:"The wanderer's songwriter: 'Blue Lotus' and 'Hometown' anchor his touring faithful.",d:1997,q:"f21-67"},
+{n:"郑钧",en:"Zheng Jun",b:1967,r:310,c:"star",role:"Singer",tag:"Music",s:"回到拉萨 era",w:"1990s Xi'an rocker whose 'Naked' and 'Back to Lhasa' made him an era icon; later a reality-show presence and novelist.",d:1994,q:"f36-59"},
+{n:"老狼",en:"Lao Lang",b:1968,r:311,c:"star",role:"Folk singer",tag:"Music",s:"同桌的你 graduation anthem",w:"Campus-folk voice of 'My Desk Mate', the graduation anthem of a generation, still filling reunion tours.",d:1994,q:"f48-52"},
+{n:"李健",en:"Li Jian",b:1974,r:312,c:"star",role:"Singer-songwriter",tag:"Music",s:"传奇 revival",w:"Tsinghua-trained 'poet singer' revived by his hit 'Legend' and years as a mentor on China's top singing shows.",d:2001,q:"f39-57"},
+{n:"萨顶顶",en:"Sa Dingding",b:1983,r:313,c:"star",role:"Singer",tag:"Music",s:"BBC world-music award",w:"Ethnic-fusion vocalist with a BBC Radio 3 Award for World Music and self-written Sanskrit and Tibetan lyrics.",d:2007,q:"f59-56"},
+{n:"腾格尔",en:"Tengger",b:1960,r:314,c:"star",role:"Singer",tag:"Music",s:"天堂 cover revival",w:"Grassland tenor whose 'Paradise' became a meme-friendly late-career streaming hit.",d:1986,q:"f93-38"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"朱一旦",en:"Zhu Yidan",b:1985,r:315,c:"infl",role:"Short-video creator",tag:"Short video",s:"非洲 POE series",w:"Creator of the deadpan 'Zhu Yidan's Dry Life' series, later dissolved to start fresh ventures.",d:2019,q:"f45-55"},
+{n:"手工耿",en:"Handy Geng",b:1986,r:316,c:"infl",role:"Maker creator",tag:"Short video",s:"Useless-machine machinist",w:"The 'useless machine' welder-inventor whose absurd builds earn global media laughs.",d:2018,q:"f24-66"},
+{n:"老饭骨",en:"Laofangu",b:1965,r:317,c:"infl",role:"Cooking creators",tag:"Short video",s:"State-banquet chefs on video",w:"A duo of veteran state-banquet chefs whose patient homestyle-technique videos reach millions of home cooks.",d:2020,q:"f90-42"},
+{n:"滇西小哥",en:"Dianxi Xiaoge",b:1994,r:318,c:"infl",role:"Rural-life creator",tag:"Short video",s:"Yunnan farm cooking videos",w:"Yunnan-based creator whose quiet farm-and-cooking videos feed tens of millions of overseas followers.",d:2019,q:"f25-66"},
+{n:"张同学_",en:"Zhang Tongxue",b:1990,r:319,c:"infl",role:"Rural vlogger",tag:"Short video",s:"Rural bachelor-life vlogs",w:"Liaoning vlogger whose rhythmic daily-routine edits drew 10M+ followers in months (2021).",d:2021,q:"f47-55"},
+{n:"彭传明",en:"Peng Chuanming",b:1988,r:320,c:"infl",role:"Ancient-craft creator",tag:"Short video",s:"文物复原 videos",w:"Fujian craftsman recreating lost arts such as ink-stick making and papermaking over months-long videos.",d:2020,q:"f64-53"},
+{n:"江寻千",en:"Jiang Xunqian",b:1998,r:321,c:"infl",role:"Craft creator",tag:"Short video",s:"非遗 apprentice series",w:"Creator who apprenticed herself to a dozen intangible-heritage crafts on camera.",d:2022,q:"f78-46"},
+{n:"山白",en:"Shan Bai",b:1995,r:322,c:"infl",role:"Craft creator",tag:"Short video",s:"文房四宝 from scratch",w:"Fujian craftsman making ink, brushes and paper from raw materials in silent, months-long forest videos.",d:2022,q:"f46-53"},
+{n:"南翔",en:"Nanxiang",b:1993,r:323,c:"infl",role:"Food recreator",tag:"Short video",s:"Lost-dish recreations",w:"Recreates lost imperial and folk dishes with period technique in seasonal series.",d:2021,q:"f57-56"},
+{n:"绵羊料理",en:"Sheep Cuisine",b:1990,r:324,c:"infl",role:"Food creator",tag:"Short video",s:"Cinematic cooking essays",w:"Cinematic home-cooking creator whose plated essays earn tens of millions of views.",d:2020,q:"f31-62"},
+{n:"王刚",en:"Wang Gang (chef)",b:1989,r:325,c:"infl",role:"Chef creator",tag:"Short video",s:"宽油 technique school",w:"Sichuan restaurant chef whose wide-oil frying and technique explainers trained a generation of home cooks.",d:2018,q:"f67-51"},
+{n:"日食记",en:"Riji (Dayday)",b:1988,r:326,c:"infl",role:"Food creator",tag:"Short video",s:"Cat-and-kitchen series",w:"The cat-and-kitchen channel that defined early food ASMR in China and set its gentle production template.",d:2015,q:"f29-61"},
+{n:"办公室小野",en:"Ms Yeah",b:1994,r:327,c:"infl",role:"Office cooking creator",tag:"Short video",s:"Office-appliance cooking",w:"Cooked hotpot with office equipment for 10M+ followers, exporting the format overseas.",d:2017,q:"f97-35"},
+{n:"密子君",en:"Mizijun",b:1992,r:328,c:"infl",role:"Mukbang creator",tag:"Short video",s:"Big-eater livestreams",w:"Early big-eating livestream star who shifted with the times into food-travel series and snack brand deals.",d:2016,q:"f35-58"},
+{n:"大logo",en:"Da Logo",b:1990,r:329,c:"infl",role:"Spending reviewer",tag:"Short video",s:"豪 consumption reviews",w:"The big-spending experience reviewer whose consumption tours drew both fans and regulators.",d:2019,q:"f56-56"},
+{n:"半佛仙人",en:"Banfo Xianren",b:1992,r:330,c:"infl",role:"Essayist creator",tag:"WeChat",s:"Hard-flavored essays",w:"Finance-satire essayist whose dense-meme articles rewrite industry news for millions.",d:2019,q:"f71-48"},
+{n:"卢克文",en:"Luke Weng",b:1990,r:331,c:"infl",role:"Commentary writer",tag:"WeChat",s:"International-affairs essays",w:"Self-taught commentator whose long-form geopolitics essays polarize, sell by the millions and fuel constant debate.",d:2018,q:"f33-57"},
+{n:"九边",en:"Jiubian",b:1985,r:332,c:"infl",role:"Essayist",tag:"WeChat",s:"万字 explainers",w:"Anonymous tech-worker essayist whose 10,000-word history and economy explainers reliably top reading charts.",d:2020,q:"f57-54"},
+{n:"兽爷",en:"Shou Ye",b:1988,r:333,c:"infl",role:"Real-estate writer",tag:"WeChat",s:"地产 muckraker",w:"The property-market muckraker whose single essays could move developer stocks and trigger lawsuits at once.",d:2018,q:"f56-54"},
+{n:"六神磊磊",en:"Liu Shen",b:1985,r:334,c:"infl",role:"Columnist",tag:"WeChat",s:"金庸-based essays",w:"Jin Yong-lens columnist reading current events through wuxia allegories, with a fiercely loyal reader base.",d:2014,q:"f48-50"},
+{n:"和菜头",en:"He Caitou",b:1975,r:335,c:"infl",role:"Blogger",tag:"Blogging",s:"20-year blog veteran",w:"One of China's longest-running personal bloggers, now an AI-image daily curator.",d:2002,q:"f63-51"},
+{n:"槽边往事",en:"Cao Bian",b:1978,r:336,c:"infl",role:"Fiction writer online",tag:"Blogging",s:"Short-story internet canon",w:"The short-fiction account behind some of the most-quoted internet stories and a long-running essay habit.",d:2006,q:"f35-56"},
+{n:"所长林超",en:"Suo Zhang",b:1991,r:337,c:"infl",role:"Knowledge creator",tag:"Bilibili",s:"Hard-science explainers",w:"Research-scientist turned explainer, packing graduate topics into 10-minute videos.",d:2020,q:"f71-45"},
+{n:"戴建业",en:"Dai Jianye",b:1956,r:338,c:"infl",role:"Professor-creator",tag:"Bilibili",s:"Tang-poetry lectures",w:"Retired Huazhong professor whose witty Tang-poetry lectures went viral, selling a million books.",d:2018,q:"f27-59"},
+{n:"欧丽娟",en:"Ou Lichuan",b:1963,r:339,c:"infl",role:"Professor-creator",tag:"Bilibili",s:"Red-Chamber lectures",w:"Taiwan literature professor whose Red-Chamber Dream lectures found a mainland second life on video platforms.",d:2017,q:"f77-43"},
+{n:"梁永安",en:"Liang Yong'an",b:1954,r:340,c:"infl",role:"Professor-creator",tag:"Bilibili",s:"Youth-life lectures",w:"Fudan literature professor talking love and work to young viewers, a hit with Gen-Z.",d:2019,q:"f20-62"},
+{n:"沈逸",en:"Shen Yi",b:1978,r:341,c:"infl",role:"Professor-commentator",tag:"Bilibili",s:"International-relations talks",w:"Fudan international-relations professor whose sanctions-and-chips explainers draw huge engagement online.",d:2020,q:"f32-56"},
+{n:"张维为",en:"Zhang Weiwei",b:1957,r:342,c:"infl",role:"Professor-commentator",tag:"Bilibili",s:"That's China lecture series",w:"Fudan professor and TV presenter whose confident China-model framing attracts youth and critics alike.",d:2011,q:"f91-36"},
+{n:"金灿荣",en:"Jin Canrong",b:1962,r:343,c:"infl",role:"Professor-commentator",tag:"Bilibili",s:"US-China affairs takes",w:"Renmin University IR professor with a following for his jest-heavy US-China analysis.",d:2010,q:"f98-30"},
+{n:"陈平",en:"Chen Ping (economist)",b:1944,r:344,c:"infl",role:"Economist-commentator",tag:"Bilibili",s:"Complexity-economics takes",w:"Physicist-economist whose heterodox essays on complexity economics command attention from both policy camps.",d:1999,q:"f65-47"},
+{n:"林毅夫",en:"Justin Yifu Lin",b:1952,r:345,c:"infl",role:"Economist",tag:"Economics",s:"World Bank ex-chief economist",w:"Peking University professor and first Chinese World Bank chief economist; a development-economics export.",d:1982,q:"f68-45"},
+{n:"温铁军",en:"Wen Tiejun",b:1951,r:346,c:"infl",role:"Rural economist",tag:"Economics",s:"三农 field theorist",w:"The rural-reconstruction economist whose field-first lectures on farmers, villages and agriculture built a mass following.",d:2001,q:"f87-36"},
+{n:"翟东升",en:"Zhai Dongsheng",b:1973,r:347,c:"infl",role:"Economist-commentator",tag:"Bilibili",s:"Money-structure lectures",w:"Renmin University professor whose currency-structure explainers found viral life.",d:2019,q:"f35-53"},
+{n:"黄奇帆",en:"Huang Qifan",b:1952,r:348,c:"infl",role:"Economist-official",tag:"Economics",s:"Chongqing ex-mayor, writer",w:"Former Chongqing mayor whose finance-and-industry lectures bridge officialdom and campus.",d:2016,q:"f91-33"},
+{n:"任泽平",en:"Ren Zeping",b:1979,r:349,c:"infl",role:"Economist-influencer",tag:"Weibo",s:"1M+ follower economist",w:"The market-moving chief-economist-turned-influencer famous for real-time calls (and misses).",d:2014,q:"f77-39"},
+{n:"香帅",en:"Xiang Shuai",b:1980,r:350,c:"infl",role:"Finance writer",tag:"WeChat",s:"财富 series author",w:"Finance professor whose annual household-wealth reports became a subscription habit for urban professionals.",d:2018,q:"f67-44"},
+{n:"何帆",en:"He Fan",b:1975,r:351,c:"infl",role:"Economist-writer",tag:"Books",s:"30-year field survey",w:"The economist touring China yearly for a 30-volume survey of its transformations.",d:2018,q:"s76-35"},
+{n:"薛兆丰",en:"Xue Zhaofeng",b:1971,r:352,c:"infl",role:"Economist-creator",tag:"Bilibili",s:"Economics course to millions",w:"Peking University professor whose economics course sold 200K+ subscriptions on Dedao.",d:2017,q:"s58-44"},
+{n:"武志红",en:"Wu Zhihong",b:1974,r:353,c:"infl",role:"Psychologist-writer",tag:"Books",s:"Psychology bestsellers",w:"Guangzhou psychologist whose relationship books and WeChat essays shaped pop therapy talk.",d:2007,q:"s66-41"},
+{n:"李松蔚",en:"Li Songwei",b:1983,r:354,c:"infl",role:"Psychologist-columnist",tag:"WeChat",s:"Clinical-psych columns",w:"Peking University clinical psychologist whose columns normalize therapy for young readers.",d:2012,q:"s53-46"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"董倩",en:"Dong Qian",b:1972,r:355,c:"infl",role:"TV journalist",tag:"TV",s:"Long-form interviewer",w:"CCTV interviewer known for pressing questions in disaster zones and crisis reporting across two decades.",d:1995,q:"s35-54"},
+{n:"白岩松",en:"Bai Yansong",b:1968,r:356,c:"infl",role:"TV journalist · commentator",tag:"TV",s:"News anchor 30 years",w:"CCTV's signature news anchor and commentator, a fixture of major broadcasts for three decades.",d:1993,q:"s75-34"},
+{n:"柴静",en:"Chai Jing",b:1976,r:357,c:"infl",role:"Documentary journalist",tag:"TV",s:"Under the Dome (2015)",w:"Former CCTV reporter whose 2015 self-funded smog documentary Under the Dome drew 200M+ views.",d:2001,q:"s69-37"},
+{n:"马未都",en:"Ma Weidu",b:1955,r:358,c:"infl",role:"Collector · museum founder",tag:"Culture",s:"观复博物馆 founder",w:"The collector who turned antique talk shows into mass viewing and founded the Guanfu Museum.",d:1996,q:"s66-39"},
+{n:"高晓松",en:"Gao Xiaosong",b:1969,r:359,c:"infl",role:"Musician-essayist-show host",tag:"Culture",s:"晓说 5B views series",w:"Songwriter turned talk-show host whose 'Xiao Shuo' library shaped a generation's trivia; shows pulled from platforms in 2019-21.",d:1994,q:"s94-23"},
+{n:"梁文道",en:"Liang Wendao",b:1970,r:360,c:"infl",role:"Commentator · book host",tag:"Culture",s:"八分 podcast host",w:"Hong Kong commentator whose nightly reading show moved to podcast form for millions.",d:1998,q:"s58-41"},
+{n:"窦文涛",en:"Dou Wentao",b:1967,r:361,c:"infl",role:"Talk-show host",tag:"TV",s:"圆桌派 host",w:"The roundtable host whose interviews defined Chinese late-night-style talk for two decades.",d:1998,q:"s84-28"},
+{n:"孟非",en:"Meng Fei",b:1971,r:362,c:"infl",role:"TV host",tag:"TV",s:"非诚勿扰 host",w:"The host of dating-show juggernaut 'If You Are the One' and its spin-off talk formats.",d:2010,q:"s43-49"},
+{n:"汪涵",en:"Wang Han",b:1974,r:363,c:"infl",role:"TV host",tag:"TV",s:"天天向上 veteran",w:"Hunan TV's veteran variety anchor and a collector-promoter of local dialect culture and heritage crafts.",d:1998,q:"s64-39"},
+{n:"何炅",en:"He Jiong",b:1974,r:364,c:"infl",role:"TV host",tag:"TV",s:"快乐大本营 20 years",w:"Host of 'Happy Camp' for two decades and a youth-variety kingmaker, mentoring a generation of entertainers.",d:1995,q:"s93-24"},
+{n:"谢娜",en:"Xie Na",b:1981,r:365,c:"infl",role:"TV host",tag:"TV",s:"First Weibo user past 100M followers",w:"The variety host who was first to 100M Weibo followers and still anchors variety formats.",d:1996,q:"s83-27"},
+{n:"易中天",en:"Yi Zhongtian",b:1947,r:366,c:"infl",role:"Professor-creator",tag:"Culture",s:"品三国 lecture series",w:"The Xiamen professor whose 'Lecture Room' series on the Three Kingdoms made the history a national prime-time event.",d:2005,q:"s43-48"},
+{n:"于丹",en:"Yu Dan",b:1965,r:367,c:"infl",role:"Professor-creator",tag:"Culture",s:"论语心得 bestseller",w:"The Beijing normal professor whose Confucius-paraphrase bestsellers opened the classics-lecture boom.",d:2006,q:"s75-31"},
+{n:"王立群",en:"Wang Liqun",b:1945,r:368,c:"infl",role:"Professor-creator",tag:"Culture",s:"百家讲坛 lecturer",w:"'Lecture Room' historian whose Han-dynasty lectures ran for a decade of bestsellers.",d:2006,q:"s77-31"},
+{n:"蒙曼",en:"Meng Man",b:1975,r:369,c:"infl",role:"Professor-creator",tag:"Culture",s:"Tang-history communicator",w:"Central Minzu professor whose Tang-history and poetry specials reach mass audiences.",d:2007,q:"s91-24"},
+{n:"郦波",en:"Li Bo",b:1972,r:370,c:"infl",role:"Professor-creator",tag:"Culture",s:"Classical-poetry lectures",w:"Nanjing professor making classical poetry and letters a TV and short-video staple.",d:2014,q:"s72-33"},
+{n:"康震",en:"Kang Zhen",b:1970,r:371,c:"infl",role:"Professor-creator",tag:"Culture",s:"中国诗词大会 judge",w:"Beijing normal professor and poetry-competition judge whose recitations anchor the show.",d:2016,q:"s71-32"},
+{n:"董卿",en:"Dong Qing",b:1973,r:372,c:"infl",role:"TV host",tag:"TV",s:"朗读者 producer-host",w:"The emblematic cultural-show host of 'The Reader' and long-time Spring Festival Gala anchor.",d:2005,q:"s24-56"},
+{n:"周涛",en:"Zhou Tao",b:1968,r:373,c:"infl",role:"TV host",tag:"TV",s:"Most-Gala-anchor record",w:"Held the record for most Spring Festival Gala hostings before moving to production roles.",d:1995,q:"s91-22"},
+{n:"朱军",en:"Zhu Jun",b:1964,r:374,c:"infl",role:"TV host",tag:"TV",s:"艺术人生 host",w:"Long-time 'Art Life' interviewer and Gala anchor; career paused by a 2018 controversy.",d:1993,q:"s60-37"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"钱学森",en:"Qian Xuesen",b:1911,r:375,c:"sci",role:"Aerospace engineer",tag:"Space",s:"Founder of CNSA lineage",w:"US-trained rocket scientist who returned in 1955 and led China's missile-and-space program's founding.",d:1955,q:"s91-21"},
+{n:"钱三强",en:"Qian Sanqiang",b:1913,r:376,c:"sci",role:"Nuclear physicist",tag:"Physics",s:"Atomic program founder",w:"Co-founder of China's atomic program with his wife He Zehui; led the 221 base's early science.",d:1948,q:"s86-22"},
+{n:"何泽慧",en:"He Zehui",b:1914,r:377,c:"sci",role:"Nuclear physicist",tag:"Physics",s:"Fission-neutron discoverer",w:"Discovered ternary fission neutrons in 1946 Germany; first female academician of CAS physics.",d:1946,q:"s49-40"},
+{n:"于敏",en:"Yu Min",b:1926,r:378,c:"sci",role:"Theoretical physicist",tag:"Physics",s:"Hydrogen-bomb architect",w:"Led the independent design path of China's hydrogen bomb, done in 2 years and 8 months of secrecy.",d:1965,q:"s42-44"},
+{n:"孙家栋",en:"Sun Jiadong",b:1929,r:379,c:"sci",role:"Satellite engineer",tag:"Space",s:"First satellite + Beidou chief",w:"Chief designer of the Dongfanghong-1 satellite and later founding chief designer of Beidou navigation.",d:1970,q:"s86-21"},
+{n:"王永志",en:"Wang Yongzhi",b:1932,r:380,c:"sci",role:"Rocket engineer",tag:"Space",s:"Shenzhou program chief designer",w:"Chief designer of the Shenzhou human-spaceflight program after a rocket career under Qian Xuesen.",d:1992,q:"s48-41"},
+{n:"南仁东",en:"Nan Rendong",b:1945,r:381,c:"sci",role:"Astronomer",tag:"Astronomy",s:"FAST telescope founder",w:"Spent 22 years building FAST, the world's largest radio telescope, finishing it a year before his death.",d:1994,q:"s50-39"},
+{n:"李四光",en:"Li Siguang",b:1889,r:382,c:"sci",role:"Geologist",tag:"Geology",s:"Mechanics-of-geology founder",w:"Founded geomechanics and guided the oilfields that ended China's 'oil-poor' label.",d:1920,q:"s80-23"},
+{n:"竺可桢",en:"Zhu Kezhen",b:1890,r:383,c:"sci",role:"Meteorologist",tag:"Climate",s:"Modern meteorology founder",w:"Founded modern Chinese meteorology and ran Zhejiang University through its wartime exodus.",d:1928,q:"s25-50"},
+{n:"茅以升",en:"Mao Yisheng",b:1896,r:384,c:"sci",role:"Bridge engineer",tag:"Engineering",s:"钱塘江大桥 designer",w:"Designed the Qiantang River Bridge (1937) and blew it up himself to slow the Japanese advance.",d:1937,q:"s29-48"},
+{n:"华罗庚",en:"Hua Luogeng",b:1910,r:385,c:"sci",role:"Mathematician",tag:"Mathematics",s:"Popularized math nationwide",w:"Self-taught mathematician who built modern Chinese number theory and popularized the optimization method.",d:1930,q:"s49-39"},
+{n:"陈景润",en:"Chen Jingrun",b:1933,r:386,c:"sci",role:"Mathematician",tag:"Mathematics",s:"1+2 Goldbach proof",w:"Proved the '1+2' Goldbach bound, a result named Chen's theorem; a book made him a national icon.",d:1966,q:"s80-23"},
+{n:"苏步青",en:"Su Buqing",b:1902,r:387,c:"sci",role:"Mathematician",tag:"Mathematics",s:"Differential-geometry school",w:"Founded China's differential-geometry school while teaching for eight decades and shaping generations of mathematicians.",d:1931,q:"s67-28"},
+{n:"谷超豪",en:"Gu Chaohao",b:1926,r:388,c:"sci",role:"Mathematician",tag:"Mathematics",s:"Mixed-type PDE work",w:"Mixed partial-differential geometry pioneer; mentored a school of Chinese PDE researchers.",d:1965,q:"s42-40"},
+{n:"吴文俊",en:"Wu Wenjun",b:1919,r:389,c:"sci",role:"Mathematician",tag:"Mathematics",s:"Machine-proof pioneer + State Preeminent award",w:"First State Preeminent Science winner (2000); automated theorem-proving for classical geometry.",d:1956,q:"s71-26"},
+{n:"王选",en:"Wang Xuan",b:1937,r:390,c:"sci",role:"Computer scientist",tag:"Computing",s:"Laser-typesetting inventor",w:"Invented laser photo-typesetting for Chinese characters, digitizing the printing industry.",d:1979,q:"s59-32"},
+{n:"慈云桂",en:"Ci Yungui",b:1917,r:391,c:"sci",role:"Computer scientist",tag:"Computing",s:"First Chinese megacomputers",w:"Led the hundred-megaflop computer lineage that became the Galaxy (Yinhe) supercomputer series.",d:1978,q:"s35-44"},
+{n:"金怡濂",en:"Jin Yilian",b:1929,r:392,c:"sci",role:"Supercomputer engineer",tag:"Computing",s:"神威 lineage chief",w:"Chief architect of the Sunway supercomputer line, State Preeminent award winner.",d:2002,q:"s65-28"},
+{n:"黄旭华",en:"Huang Xuhua",b:1924,r:393,c:"sci",role:"Submarine designer",tag:"Engineering",s:"First nuclear-submarine chief",w:"Chief designer of China's first nuclear submarine, working in secrecy for 30 years.",d:1970,q:"s48-36"},
+{n:"程开甲",en:"Cheng Kaijia",b:1918,r:394,c:"sci",role:"Nuclear physicist",tag:"Physics",s:"Test-site science chief",w:"Directed nuclear-test-site science for two decades; State Preeminent winner and architect of test diagnostics.",d:1960,q:"s79-21"},
+{n:"林俊德",en:"Lin Junde",b:1938,r:395,c:"sci",role:"Nuclear-test engineer",tag:"Physics",s:"52 years at the test site",w:"Spent 52 years at the Lop Nur test base, working to his final days in 2012; posthumously hailed as the 'scientists' scientist'.",d:1963,q:"s55-33"},
+{n:"吴孟超",en:"Wu Mengchao",b:1922,r:396,c:"sci",role:"Surgeon",tag:"Medicine",s:"Liver-surgery founder",w:"Founded Chinese liver surgery, operating into his nineties with 16,000+ surgeries credited.",d:1956,q:"s23-49"},
+{n:"王振义",en:"Wang Zhenyi",b:1924,r:397,c:"sci",role:"Hematologist",tag:"Medicine",s:"Leukemia differentiation therapy",w:"Pioneered all-trans retinoic acid differentiation therapy for APL leukemia; State Preeminent winner.",d:1986,q:"s69-26"},
+{n:"陈灏珠",en:"Chen Haozhu",b:1924,r:398,c:"sci",role:"Cardiologist",tag:"Medicine",s:"Interventional cardiology founder",w:"Founded Chinese interventional cardiology and the cardiology institute at Zhongshan Hospital.",d:1950,q:"s50-34"},
+{n:"李兰娟",en:"Li Lanjuan",b:1947,r:399,c:"sci",role:"Epidemiologist",tag:"Medicine",s:"Hepatitis-E ward pioneer",w:"Artificial-liver therapy pioneer and SARS-era health official; co-led early Wuhan COVID response.",d:2003,q:"s42-38"},
+{n:"张伯礼",en:"Zhang Boli",b:1948,r:400,c:"sci",role:"TMC pharmacologist",tag:"Medicine",s:"COVID TCM protocol lead",w:"Tianjin University of TCM president who led the TCM arm of China's COVID protocol.",d:2020,q:"s21-48"},
+{n:"仝小林",en:"Tong Xiaolin",b:1956,r:401,c:"sci",role:"TCM physician",tag:"Medicine",s:"Metabolic-disease TCM",w:"CAS academician applying classical formulas to modern metabolic disease at scale.",d:2019,q:"s22-48"},
+{n:"王辰",en:"Wang Chen",b:1962,r:402,c:"sci",role:"Respiratory physician",tag:"Medicine",s:"PUMC president",w:"Peking Union president and health-policy academician who co-shaped China's respiratory care.",d:2013,q:"s22-47"},
+{n:"高福",en:"Gao Fu",b:1966,r:403,c:"sci",role:"Virologist",tag:"Medicine",s:"CDC ex-director",w:"Immunologist and former China CDC director central to early COVID communication and vaccines.",d:2011,q:"s22-46"},
+{n:"袁国勇",en:"Yuen Kwok-yung",b:1956,r:404,c:"sci",role:"Microbiologist",tag:"Medicine",s:"SARS coronavirus discoverer",w:"HKU microbiologist who discovered the SARS coronavirus and advised on early Wuhan case work.",d:2003,q:"s22-46"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"薛其坤",en:"Xue Qikun",b:1963,r:405,c:"sci",role:"Physicist",tag:"Physics",s:"Quantum anomalous Hall effect",w:"Observed the quantum anomalous Hall effect (2013), a milestone for low-power electronics; UCS president.",d:2005,q:"s35-39"},
+{n:"姚期智",en:"Andrew Yao",b:1946,r:406,c:"sci",role:"Computer scientist",tag:"Computing",s:"Turing Award (2000)",w:"Turing Award winner who returned to Tsinghua, founding its top CS class and IIIS theory center.",d:2004,q:"s53-31"},
+{n:"丘成桐",en:"Shing-Tung Yau",b:1949,r:407,c:"sci",role:"Mathematician",tag:"Mathematics",s:"Fields Medal (1982)",w:"Fields Medalist (1982) who built centers at Tsinghua and HK for Chinese math talent.",d:1971,q:"s71-22"},
+{n:"张益唐",en:"Yitang Zhang",b:1955,r:408,c:"sci",role:"Mathematician",tag:"Mathematics",s:"Bounded prime gaps",w:"Proved bounded gaps between primes (2013) after years outside academia; now at UC Santa Cruz.",d:2013,q:"s26-44"},
+{n:"王小云",en:"Wang Xiaoyun",b:1966,r:409,c:"sci",role:"Cryptographer",tag:"Computing",s:"MD5/SHA-1 breaks",w:"Shandong professor whose team broke MD5 and SHA-1; now designs China's hash standard.",d:2004,q:"s60-25"},
+{n:"黄令仪",en:"Huang Lingyi",b:1936,r:410,c:"sci",role:"Chip designer",tag:"Computing",s:"Loongson lineage",w:"The 'Loongson grandmother' who led CPU design into the domestic chip era at CAS.",d:2002,q:"s40-35"},
+{n:"李国杰",en:"Li Guojie",b:1943,r:411,c:"sci",role:"Computer scientist",tag:"Computing",s:"Dawning supercomputers",w:"Led Dawning supercomputers and the Chinese Academy of Sciences' computing strategy for decades.",d:1995,q:"s40-35"},
+{n:"胡伟武",en:"Hu Weiwu",b:1968,r:412,c:"sci",role:"Loongson CEO",tag:"Computing",s:"Loongson CPUs at scale",w:"Leads Loongson Technology, building China's independent LoongArch CPU instruction-set lineage.",d:2010,q:"s42-35"},
+{n:"陈左宁",en:"Chen Zuoning",b:1957,r:413,c:"sci",role:"Computer engineer",tag:"Computing",s:"National HPC programs",w:"HPC system architect behind national supercomputing programs; CAE academician and long-time top science advisor.",d:2001,q:"s72-20"},
+{n:"吴朝晖",en:"Wu Zhaohui",b:1966,r:414,c:"sci",role:"AI researcher · official",tag:"AI",s:"Brain-inspired computing",w:"Zhejiang AI professor turned vice-minister; brain-machine interface and cognitive computing work.",d:2013,q:"s53-27"},
+{n:"张钹",en:"Zhang Bo",b:1935,r:415,c:"sci",role:"AI academician",tag:"AI",s:"First AI lab (1987)",w:"Founded Tsinghua's AI lab in 1987 and still teaches its large-model theory courses.",d:1987,q:"s44-32"},
+{n:"李未",en:"Li Wei",b:1943,r:416,c:"sci",role:"Computer scientist",tag:"Computing",s:"Beihang president",w:"Beihang university president and theorist on parallel computing correctness, later a national ethics-panel chair.",d:1990,q:"s60-24"},
+{n:"怀进鹏",en:"Huai Jinpeng",b:1962,r:417,c:"sci",role:"Computer scientist · minister",tag:"Education",s:"Minister of education",w:"Networked-computing academician now steering China's education system as minister of education since 2021.",d:2021,q:"s59-25"},
+{n:"蒲慕明",en:"Poo Mu-ming",b:1948,r:418,c:"sci",role:"Neuroscientist",tag:"Neuroscience",s:"CAS brain center founder",w:"Founded CAS's Institute of Neuroscience; led macaque cloning and brain-map projects.",d:1999,q:"s35-36"},
+{n:"饶毅",en:"Rao Yi",b:1962,r:419,c:"sci",role:"Neuroscientist",tag:"Neuroscience",s:"Capital Medical reform dean",w:"Capital Medical dean and science-essay gadfly of Chinese research culture, founder of two major research institutes.",d:2007,q:"s62-21"},
+{n:"王晓东",en:"Wang Xiaodong",b:1963,r:420,c:"sci",role:"Biochemist",tag:"Biochemistry",s:"Apoptosis + BeiGene",w:"Discovered key apoptosis proteins; returned to run NIBS and co-found BeiGene, now a global oncology player.",d:2003,q:"s20-42"},
+{n:"邵峰",en:"Shao Feng",b:1972,r:421,c:"sci",role:"Biochemist",tag:"Biochemistry",s:"Pyroptosis discoverer",w:"NIBS biochemist who discovered gasdermin-mediated pyroptosis; Future Science Prize winner.",d:2015,q:"s20-42"},
+{n:"董晨",en:"Dong Chen",b:1963,r:422,c:"sci",role:"Immunologist",tag:"Medicine",s:"T-cell differentiation work",w:"Tsinghua immunologist on T helper-cell fate; multiple international society honors.",d:2012,q:"s32-36"},
+{n:"曹雪涛",en:"Cao Xuetao",b:1963,r:423,c:"sci",role:"Immunologist",tag:"Medicine",s:"Dendritic-cell research leader",w:"Immunologist and ex-president of Nankai known for dendritic-cell and vaccine adjuvant work.",d:1990,q:"s26-40"},
+{n:"陈薇",en:"Chen Wei",b:1966,r:424,c:"sci",role:"Vaccine scientist",tag:"Medicine",s:"Ad5 vaccine developer",w:"CANV developer of the Ad5-nCoV vaccine and long-time military medical researcher.",d:2020,q:"s62-22"},
+{n:"王延轶",en:"Wang Yanyi",b:1981,r:425,c:"sci",role:"Virologist",tag:"Medicine",s:"WIV director role",w:"Led the Wuhan Institute of Virology's national biosafety lab through the pandemic years.",d:2018,q:"s61-20"},
+{n:"石正丽",en:"Shi Zhengli",b:1964,r:426,c:"sci",role:"Virologist",tag:"Medicine",s:"Bat-coronavirus expert",w:"The 'bat woman' whose team mapped SARS-like coronaviruses in cave bats and built the Wuhan lab's coronavirus library.",d:2005,q:"s29-37"},
+{n:"付巧妹",en:"Fu Qiaomei",b:1983,r:427,c:"sci",role:"Paleogeneticist",tag:"Genetics",s:"Ancient DNA lab leader",w:"Built China's leading ancient-DNA lab, sequencing Ice Age genomes from drill cores.",d:2016,q:"s49-26"},
+{n:"邓宏魁",en:"Deng Hongkui",b:1963,r:428,c:"sci",role:"Stem-cell biologist",tag:"Genetics",s:"Chemical reprogramming",w:"Developed chemical reprogramming to pluripotency; leads CiRM clinical trials that revived the regeneration field.",d:2013,q:"s49-26"},
+{n:"卢煜明",en:"Dennis Lo",b:1963,r:429,c:"sci",role:"Pathologist",tag:"Medicine",s:"NIPT inventor",w:"Invented non-invasive prenatal testing from maternal plasma, now standard worldwide.",d:1997,q:"s55-24"},
+{n:"陈志坚",en:"Chen Zhijian",b:1966,r:430,c:"sci",role:"Biochemist",tag:"Biochemistry",s:"cGAS enzyme discoverer",w:"Discovered the cGAS DNA-sensing enzyme, a landmark in innate immunity, and was elected to the US National Academy.",d:2012,q:"s50-24"},
+{n:"叶玉如",en:"Nancy Ip",b:1955,r:431,c:"sci",role:"Neuroscientist",tag:"Neuroscience",s:"HKUST president",w:"HKUST president and Alzheimer's-target researcher with major drug-candidate work.",d:1993,q:"s26-36"},
+{n:"徐立之",en:"Lap-Chee Tsui",b:1950,r:432,c:"sci",role:"Geneticist",tag:"Genetics",s:"CFTR gene discoverer",w:"Discovered the cystic-fibrosis gene in Toronto; led HKU as vice-chancellor through the 2000s reform years.",d:1989,q:"s32-33"},
+{n:"李家洋",en:"Li Jiayang",b:1959,r:433,c:"sci",role:"Plant geneticist",tag:"Agriculture",s:"Rice architecture genetics",w:"Led the molecular-design-breeding program for rice plant architecture; CAS vice president.",d:2003,q:"s35-32"},
+{n:"张启发",en:"Zhang Qifa",b:1953,r:434,c:"sci",role:"Plant geneticist",tag:"Agriculture",s:"Green super-rice",w:"Huazhong agricultural geneticist behind 'green super rice' concepts that cut pesticide and fertilizer dependence.",d:1999,q:"s20-39"},
+{n:"万建民",en:"Wan Jianmin",b:1960,r:435,c:"sci",role:"Rice geneticist",tag:"Agriculture",s:"Rice quality breeding",w:"CAAS rice breeder-academician focused on quality and stress-tolerance traits, steering national rice programs.",d:2005,q:"s44-26"},
+{n:"康振生",en:"Kang Zhenshen",b:1957,r:436,c:"sci",role:"Plant pathologist",tag:"Agriculture",s:"Wheat-rust control",w:"Northwest A&F academician decoding wheat-rust epidemics for national food security.",d:1999,q:"s47-25"},
+{n:"赵其国",en:"Zhao Qiguo",b:1930,r:437,c:"sci",role:"Soil scientist",tag:"Agriculture",s:"Red-soil utilization",w:"Soil-geography academician whose red-soil research fed subtropical farming across southern China for decades.",d:1980,q:"s55-21"},
+{n:"傅廷栋",en:"Fu Tingdong",b:1938,r:438,c:"sci",role:"Crop geneticist",tag:"Agriculture",s:"Rapeseed breakthroughs",w:"Rapeseed breeder whose hybrids raised oil yields per mu dramatically; a World Food-focused award laureate.",d:1973,q:"s37-29"},
+{n:"侯云德",en:"Hou Yunde",b:1929,r:439,c:"sci",role:"Virologist",tag:"Medicine",s:"Interferon pioneer",w:"Built China's genetically engineered interferon and its modern vaccine strategy; State Preeminent award at 89.",d:1962,q:"s40-28"},
+{n:"曾毅",en:"Zeng Yi",b:1929,r:440,c:"sci",role:"Virologist",tag:"Medicine",s:"First HIV isolate in China",w:"Isolated China's first HIV strain, pushed early blood-safety policy, and later led the national CDC's foundations.",d:1987,q:"s28-34"},
+{n:"闻玉梅",en:"Wen Yumei",b:1934,r:441,c:"sci",role:"Microbiologist",tag:"Medicine",s:"Hepatitis-B therapeutic vaccine",w:"Fudan academician pursuing a therapeutic hepatitis-B vaccine for decades; a pioneering woman in Chinese virology.",d:1974,q:"s49-22"},
+{n:"庄辉",en:"Zhuang Hui",b:1935,r:442,c:"sci",role:"Hepatologist",tag:"Medicine",s:"Hepatitis-E epidemiology",w:"Mapped hepatitis-E epidemiology and pushed national immunization strategy; standard-setter for liver-disease control.",d:1989,q:"s50-21"},
+{n:"巴德年",en:"Ba Denian",b:1938,r:443,c:"sci",role:"Immunologist",tag:"Medicine",s:"PUMC ex-president",w:"PUMC president who built China's first medical-reform blueprint drafts and led its academy of medical sciences.",d:1992,q:"s22-35"},
+{n:"刘德培",en:"Liu Depei",b:1950,r:444,c:"sci",role:"Biologist · academician",tag:"Medicine",s:"Gene-therapy guidelines",w:"Led national gene-therapy ethics and rare-disease research frameworks as PUMC president and CAE academician.",d:1994,q:"s43-25"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"金庸",en:"Jin Yong",b:1924,r:445,c:"cult",role:"Novelist",tag:"Literature",s:"15 novels, 300M+ copies",w:"The wuxia canon of Condor Heroes and Demi-Gods novels that sold hundreds of millions of copies and shaped every screen adaptation since.",d:1955,q:"s51-23"},
+{n:"古龙",en:"Gu Long",b:1938,r:446,c:"cult",role:"Novelist",tag:"Literature",s:"70+ wuxia novels",w:"The prose-stylist of wuxia whose Chu Liuxiang and Little Li Flying Dagger series made the genre modern.",d:1960,q:"s21-36"},
+{n:"梁羽生",en:"Liang Yusheng",b:1924,r:447,c:"cult",role:"Novelist",tag:"Literature",s:"New-school wuxia founder",w:"Co-founded new-school wuxia with 35 novels including 'Seven Swords from Tianshan'.",d:1954,q:"s41-26"},
+{n:"鲁迅",en:"Lu Xun",b:1881,r:448,c:"cult",role:"Writer",tag:"Literature",s:"Founding modern Chinese fiction",w:"The founding voice of modern Chinese literature with 'Call to Arms' and 'The True Story of Ah Q', still read in every classroom.",d:1918,q:"s44-24"},
+{n:"老舍",en:"Lao She",b:1899,r:449,c:"cult",role:"Novelist · playwright",tag:"Literature",s:"骆驼祥子 author",w:"Beijing's chronicler of 'Rickshaw Boy' and the play 'Teahouse', and the first People's Artist of China.",d:1926,q:"s42-26"},
+{n:"巴金",en:"Ba Jin",b:1904,r:450,c:"cult",role:"Novelist",tag:"Literature",s:"家 trilogy",w:"The author of the 'Family' trilogy and literary elder who helped found the Museum of Modern Literature.",d:1931,q:"s20-36"},
+{n:"茅盾",en:"Mao Dun",b:1896,r:451,c:"cult",role:"Novelist",tag:"Literature",s:"子夜 author + prize founder",w:"The author of 'Midnight', social-realist giant whose name now heads China's top literature prize.",d:1927,q:"s34-28"},
+{n:"沈从文",en:"Shen Congwen",b:1902,r:452,c:"cult",role:"Writer",tag:"Literature",s:"边城 canonical work",w:"The 'Border Town' author whose lyrical Hunan fiction returned to the canon after decades of silence.",d:1934,q:"s51-20"},
+{n:"钱钟书",en:"Qian Zhongshu",b:1910,r:453,c:"cult",role:"Writer · scholar",tag:"Literature",s:"围城 author",w:"The 'Fortress Besieged' satirist and polyglot scholar of the 'Limited Views' essays.",d:1947,q:"s35-28"},
+{n:"杨绛",en:"Yang Jiang",b:1911,r:454,c:"cult",role:"Writer · translator",tag:"Literature",s:"Don Quixote translator",w:"Translated Don Quixote at 48 and wrote 'We Three' at 92, a national literary conscience.",d:1978,q:"s35-27"},
+{n:"张爱玲",en:"Eileen Chang",b:1920,r:455,c:"cult",role:"Writer",tag:"Literature",s:"倾城之恋 canon",w:"The 'Love in a Fallen City' author whose Shanghai fiction became a permanent literary export.",d:1943,q:"s32-29"},
+{n:"王朔",en:"Wang Shuo",b:1958,r:456,c:"cult",role:"Writer",tag:"Literature",s:"王朔-era satire",w:"The Beijing slang satirist whose novels defined 1990s TV and film adaptations and a whole era's attitude.",d:1984,q:"s36-27"},
+{n:"刘震云",en:"Liu Zhenyun",b:1958,r:457,c:"cult",role:"Novelist",tag:"Literature",s:"一句顶一万句 award winner",w:"The author of 'One Sentence Worth Ten Thousand', repeatedly adapted to screen; Mao Dun prize winner.",d:1987,q:"s20-33"},
+{n:"阎连科",en:"Yan Lianke",b:1958,r:458,c:"cult",role:"Novelist",tag:"Literature",s:"Franz Kafka Prize (2014)",w:"Kafka Prize winner whose 'Bomb Squad' and 'Shouhuo' novels push dark realism and global recognition of Chinese letters.",d:2003,q:"s22-32"},
+{n:"残雪",en:"Can Xue",b:1953,r:459,c:"cult",role:"Novelist",tag:"Literature",s:"Nobel-odds perennial",w:"The avant-garde fictionist who is a perennial Nobel candidate in foreign-press lists.",d:1987,q:"s46-20"},
+{n:"王安忆",en:"Wang Anyi",b:1954,r:460,c:"cult",role:"Novelist",tag:"Literature",s:"长恨歌 Mao Dun prize",w:"The 'Song of Everlasting Sorrow' author chronicling Shanghai's alleys; Mao Dun prize winner.",d:1981,q:"s40-24"},
+{n:"迟子建",en:"Chi Zijian",b:1964,r:461,c:"cult",role:"Novelist",tag:"Literature",s:"额尔古纳河右岸 award winner",w:"The 'Right Bank of the Argun River' author whose northern fiction took the Mao Dun prize.",d:1993,q:"s38-24"},
+{n:"麦家",en:"Mai Jia",b:1964,r:462,c:"cult",role:"Novelist",tag:"Literature",s:"解密 spy-fiction school",w:"Founded the spy-fiction wave with 'Decoded' and 'In the Dark'; Mao Dun prize winner.",d:2002,q:"s41-21"},
+{n:"金宇澄",en:"Jin Yucheng",b:1952,r:463,c:"cult",role:"Novelist",tag:"Literature",s:"Shanghai novel 繁花 + TV hit",w:"The author of 'Blossoms', whose Shanghai-dialect novel became a TV and stage hit.",d:2012,q:"s43-21"},
+{n:"双雪涛",en:"Shuang Xuetao",b:1983,r:464,c:"cult",role:"Novelist",tag:"Literature",s:"Northeast renaissance lead",w:"The 'Moses on the Plain' author leading the 'Northeast renaissance' fiction wave.",d:2015,q:"s45-20"},
+{n:"班宇",en:"Ban Yu",b:1986,r:465,c:"cult",role:"Novelist",tag:"Literature",s:"冬泳 anthology",w:"The author of 'Winter Swimming', Shenyang industrial elegies in the same Northeast fiction wave.",d:2018,q:"s27-29"},
+{n:"郑执",en:"Zheng Zhi",b:1987,r:466,c:"cult",role:"Novelist",tag:"Literature",s:"生吞 breakout",w:"The 'Swallow' author completing the Northeast-trio literary moment alongside Shuang Xuetao and Ban Yu.",d:2019,q:"s29-28"},
+{n:"韩松",en:"Han Song",b:1965,r:467,c:"cult",role:"Sci-fi writer",tag:"Literature",s:"Chinese sci-fi dark star",w:"Xinhua journalist whose dark hospital-and-rail fiction anchors Chinese sci-fi's critical wing.",d:1991,q:"s34-24"},
+{n:"王晋康",en:"Wang Jinkang",b:1948,r:468,c:"cult",role:"Sci-fi writer",tag:"Literature",s:"Pre-Liu sci-fi pillar",w:"The engineer-writer whose 90s stories paved the road for Liu Cixin's generation.",d:1995,q:"s20-31"},
+{n:"陈楸帆",en:"Chen Qiufan",b:1981,r:469,c:"cult",role:"Sci-fi writer",tag:"Literature",s:"荒潮 + cli-fi",w:"The 'Waste Tide' author bridging cli-fi and tech critique; translated into a dozen languages.",d:2013,q:"s31-25"},
+{n:"郝景芳",en:"Hao Jingfang",b:1984,r:470,c:"cult",role:"Sci-fi writer",tag:"Literature",s:"Hugo winner (2016)",w:"Won the 2016 Hugo for the novelette 'Folding Beijing', the second Chinese writer to take a Hugo fiction award.",d:2014,q:"s23-29"},
+{n:"宝树",en:"Bao Shu",b:1980,r:471,c:"cult",role:"Sci-fi writer",tag:"Literature",s:"三体 homage continuations",w:"The official 'Three-Body X' continuation author now a mainstay of Chinese hard sci-fi.",d:2011,q:"s23-29"},
+{n:"江波",en:"Jiang Bo",b:1980,r:472,c:"cult",role:"Sci-fi writer",tag:"Literature",s:"银河之心 trilogy",w:"The 'Heart of the Galaxy' space-opera trilogy author; Galaxy Award regular and hard sci-fi standard-bearer.",d:2007,q:"s35-22"}
+);
+</script>
+
+<script>
+"use strict";
+P.push(
+{n:"梅兰芳",en:"Mei Lanfang",b:1894,r:473,c:"cult",role:"Peking-opera master",tag:"Opera",s:"Mei school founder",w:"The Peking-opera legend whose Mei school toured the US and USSR, defining the art globally.",d:1910,q:"s21-28"},
+{n:"常香玉",en:"Chang Xiangyu",b:1923,r:474,c:"cult",role:"Yu-opera master",tag:"Opera",s:"豫剧 donation plane",w:"The Yu-opera master who donated a fighter jet's value to the Korean War effort and defined the form's style.",d:1938,q:"s27-26"},
+{n:"新凤霞",en:"Xin Fengxia",b:1927,r:475,c:"cult",role:"Pingju master",tag:"Opera",s:"评剧 queen",w:"The pingju 'queen' whose 'Liu Qiao'er' made the form a national favorite; wife of critic Wu Zuguang.",d:1949,q:"s37-20"},
+{n:"袁雪芬",en:"Yuan Xuefen",b:1922,r:476,c:"cult",role:"Yue-opera reformer",tag:"Opera",s:"祥林嫂 reform",w:"Reformed Yue opera with 'Sister Xianglin', bringing Lu Xun's fiction to the stage.",d:1946,q:"s30-24"},
+{n:"红线女",en:"Hong Xiannü",b:1925,r:477,c:"cult",role:"Cantonese-opera master",tag:"Opera",s:"红腔 founder",w:"The 'red-tone' founder of Cantonese opera across eight decades of performance and a national cultural icon.",d:1939,q:"s35-20"},
+{n:"王佩瑜",en:"Wang Peiyu",b:1978,r:478,c:"cult",role:"Peking-opera performer",tag:"Opera",s:"Cross-over laosheng star",w:"The laosheng performer bringing Peking opera to talk shows and livestream audiences.",d:2001,q:"s34-21"},
+{n:"张火丁",en:"Zhang Huoding",b:1971,r:479,c:"cult",role:"Peking-opera performer",tag:"Opera",s:"Cheng-school standard-bearer",w:"The Cheng-school qingyi whose sold-out runs keep the form's flame among the young.",d:1995,q:"s36-20"},
+{n:"单田芳",en:"Shan Tianfang",b:1934,r:480,c:"cult",role:"Storyteller",tag:"Oral art",s:"千评书 daily listens",w:"The pingshu storyteller whose radio serials ran for decades of daily listening; hundreds of millions of listeners.",d:1979,q:"s20-28"},
+{n:"田连元",en:"Tian Lianyuan",b:1941,r:481,c:"cult",role:"Storyteller",tag:"Oral art",s:"TV pingshu pioneer",w:"Brought pingshu storytelling to national TV in the 1980s and anchored prime-time serial tradition.",d:1985,q:"s26-25"},
+{n:"刘兰芳",en:"Liu Lanfang",b:1944,r:482,c:"cult",role:"Storyteller",tag:"Oral art",s:"岳飞传 100 stations",w:"Her 'Yue Fei' pingshu broadcast on a hundred stations at once, a storytelling landmark.",d:1979,q:"s24-25"},
+{n:"冯巩",en:"Feng Gong",b:1957,r:483,c:"cult",role:"Crosstalk comedian",tag:"Comedy",s:"30+ Gala appearances",w:"The crosstalk comedian with three decades of Spring Festival Gala appearances and the catchphrase 'I miss you'.",d:1986,q:"s24-24"},
+{n:"于谦",en:"Yu Qian",b:1969,r:484,c:"cult",role:"Crosstalk performer",tag:"Comedy",s:"德云社 No.2",w:"Guo Degang's straight man, whose smoking-drinking-perm catchphrase made him a meme.",d:2004,q:"s31-20"},
+{n:"岳云鹏",en:"Yue Yunpeng",b:1985,r:485,c:"cult",role:"Crosstalk · variety star",tag:"Comedy",s:"五环之歌 breakout",w:"The Deyunshe disciple turned variety-show fixture and Spring Gala favorite, from noodle-shop trainee to headliner.",d:2010,q:"s23-25"},
+{n:"孙越",en:"Sun Yue",b:1979,r:486,c:"cult",role:"Crosstalk performer",tag:"Comedy",s:"Long-tail partner",w:"Yue Yunpeng's partner and a steady stage staple of the Deyunshe lineup, from teahouse apprentice to arena regular.",d:2009,q:"s28-22"},
+{n:"马三立",en:"Ma Sanli",b:1914,r:487,c:"cult",role:"Crosstalk master",tag:"Comedy",s:"逗你玩 legacy",w:"The 20th-century master whose 'Messing with You' minimalism defines classic crosstalk.",d:1930,q:"s21-25"},
+{n:"侯宝林",en:"Hou Baolin",b:1917,r:488,c:"cult",role:"Crosstalk master",tag:"Comedy",s:"Crosstalk reformer",w:"The reformer who lifted crosstalk from street craft to national art academy and curated its canonical repertoire.",d:1940,q:"s25-22"},
+{n:"马季",en:"Ma Ji",b:1934,r:489,c:"cult",role:"Crosstalk master",tag:"Comedy",s:"宇宙牌香烟 era",w:"Hou Lin's pupil whose 'Universe Brand Cigarettes' satirized the ad age on national TV.",d:1956,q:"s27-21"},
+{n:"姜昆",en:"Jiang Kun",b:1950,r:490,c:"cult",role:"Crosstalk · TV host",tag:"Comedy",s:"80s TV crosstalk icon",w:"The 1980s TV crosstalk star who anchored the Galas and chaired the national comedy association for years.",d:1976,q:"s26-22"},
+{n:"陈佩斯",en:"Chen Peisi",b:1954,r:491,c:"cult",role:"Sketch comedian",tag:"Comedy",s:"吃面条 sketch pioneer",w:"Pioneer of the TV sketch whose 'Eating Noodles' set the Gala template; now a stage-theatre mogul.",d:1984,q:"s20-24"},
+{n:"朱时茂",en:"Zhu Shimao",b:1954,r:492,c:"cult",role:"Sketch comedian",tag:"Comedy",s:"Partner to Chen Peisi",w:"Chen Peisi's sketch partner of the classic 80s-90s Gala era, later a film producer and arts educator.",d:1984,q:"s24-23"},
+{n:"赵丽蓉",en:"Zhao Lirong",b:1928,r:493,c:"cult",role:"Sketch comedian",tag:"Comedy",s:"如此包装 classic",w:"The 90s sketch matriarch whose parody numbers are still quoted yearly; an opera singer turned comedy legend.",d:1988,q:"s23-21"},
+{n:"宋丹丹",en:"Song Dandan",b:1961,r:494,c:"cult",role:"Comedy actress",tag:"Comedy",s:"白云黑土 duo",w:"The sketch and sitcom star of 'I Love My Family' whose characters defined two decades.",d:1989,q:"s21-23"},
+{n:"冯小刚",en:"Feng Xiaogang",b:1958,r:495,c:"cult",role:"Film director",tag:"Film",s:"贺岁片 creator",w:"Invented the New Year comedy format with 'Dream Factory'; later 'The Assembly' and 'Youth'.",d:1997,q:"s21-22"},
+{n:"陈凯歌",en:"Chen Kaige",b:1952,r:496,c:"cult",role:"Film director",tag:"Film",s:"Palme d'Or (1993)",w:"Won the Palme d'Or for 'Farewell My Concubine', still the only Chinese film to do so.",d:1993,q:"s25-21"},
+{n:"田壮壮",en:"Tian Zhuangzhuang",b:1952,r:497,c:"cult",role:"Film director",tag:"Film",s:"Fifth-generation pillar",w:"The fifth-generation director of 'Horse Thief' and 'The Blue Kite'; now a mentor producer.",d:1984,q:"s25-20"},
+{n:"贾樟柯",en:"Jia Zhangke",b:1970,r:498,c:"cult",role:"Film director",tag:"Film",s:"Venice Golden Lion (2020)",w:"The sixth-generation documentary realist of 'Still Life'; Venice Golden Lion winner.",d:1997,q:"s24-20"},
+{n:"王小帅",en:"Wang Xiaoshuai",b:1966,r:499,c:"cult",role:"Film director",tag:"Film",s:"Berlin Silver Bear",w:"The sixth-generation urban realist of 'So Close to Land' and 'Shanghai Dreams'; Berlin jury prize winner.",d:1993,q:"s22-21"},
+{n:"管虎",en:"Guan Hu",b:1968,r:500,c:"cult",role:"Film director",tag:"Film",s:"八佰 RMB 3B+",w:"The director of 'The Eight Hundred', the pandemic-era box-office record holder and war-epic specialist.",d:2000,q:"s22-20"}
+);
+</script>
+
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="mast">
+      <div>
+        <h1>China Top 500 · Notable People Tracker</h1>
+        <p class="sub">All 500 profiles, always fully rendered · updated December 2026</p>
+      </div>
+      <button id="theme" type="button" aria-label="Toggle dark mode">…</button>
+    </div>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search name, role, achievement…" autocomplete="off" spellcheck="false" aria-label="Search people">
+      <select id="sort" aria-label="Sort order">
+        <option value="rank">Overall rank</option>
+        <option value="score">Influence score</option>
+        <option value="rising">Momentum first</option>
+        <option value="debut">Recent debut</option>
+        <option value="az">Name (A–Z / pinyin)</option>
+      </select>
+    </div>
+    <nav class="cats" id="cats" aria-label="Filter by category"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="count" id="count" aria-live="polite"></p>
+  <ol class="rows" id="rows"></ol>
+  <div id="empty" class="empty" style="display:none">No results.</div>
+</main>
+
+<div id="overlay" class="overlay" style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <div id="mbody"></div>
+  </div>
+</div>
+
+<footer class="foot"><div class="wrap">
+  <p>Ranking and influence scores are editorial estimates computed from a six-quarter momentum curve and category weighting, compiled from public information as of December 2026. Categories: Stars · Athletes · Entrepreneurs · Influencers · Scientists · Culture.</p>
+</div></footer>
+
+<script>
+"use strict";
+/* ============ decode + precompute (runs once) ============ */
+const CATS={star:"Stars",ath:"Athletes",biz:"Entrepreneurs",infl:"Influencers",sci:"Scientists",cult:"Culture"};
+const CATPRIOR={star:2,ath:2,biz:1,infl:0,sci:1,cult:0};   // category prior added to raw curve score
+const W=[.08,.12,.16,.22,.30,.38], WSUM=W[0]+W[1]+W[2]+W[3]+W[4]+W[5];
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const $=s=>document.querySelector(s);
+
+const BYR=new Map();
+for(let i=0;i<P.length;i++){
+  const p=P[i];
+  /* q:"f88-42" -> family, start, end. Curve: 6 points, family shapes the mid path. */
+  const fam=p.q[0], a=+p.q.slice(1,3), b=+p.q.slice(4);
+  const c=new Array(6);
+  for(let j=0;j<6;j++){
+    const t=j/5, lin=a+(b-a)*t;
+    let dev=0;
+    if(fam==="u")dev=18*Math.sin(t*Math.PI);        // rise-peak-ease
+    else if(fam==="g")dev=-14*Math.exp(-t*3);       // slow start then climb
+    else if(fam==="d")dev=14*Math.exp(-t*2.2);      // peak early then fade
+    else if(fam==="f")dev=(b>a?6:-6)*Math.sin(t*Math.PI); // flat w/ small arc
+    let v=lin+dev; if(v<15)v=15; else if(v>99)v=99;
+    c[j]=Math.round(v);
+  }
+  p.curve=c;
+  let s=0; for(let j=0;j<6;j++)s+=W[j]*c[j];
+  p.p=Math.round(s/WSUM+CATPRIOR[p.c]);
+  const d3=c[5]-c[2];                                // trend over last 3 quarters
+  p.tr=d3>4?"up":d3<-4?"down":"steady";
+  p.born=p.b==="—"?null:p.b;
+  p.debut=typeof p.d==="number"?p.d:null;
+  /* precompute sparkline svg: viewBox padded to 62 so the end-dot isn't clipped */
+  let pts=""; for(let j=0;j<6;j++)pts+=(j*11.6+1)+","+(20-c[j]/5).toFixed(1)+" ";
+  const cy=(20-c[5]/5).toFixed(1);
+  p.spk='<svg viewBox="0 0 62 20" preserveAspectRatio="none" focusable="false"><polyline points="'+pts.trim()+'"/><circle cx="'+(5*11.6+1)+'" cy="'+cy+'" r="1.8"/></svg>';
+  /* precompute search key and full row HTML so filtering = pick + join */
+  /* bands: b is formation year, not a birth — label "est." for them */
+  p.blabel=p.role==="Band"?"est.":"b.";
+  p.key=(p.n+"\u0001"+p.en+"\u0001"+p.role+"\u0001"+p.tag+"\u0001"+p.s+"\u0001"+p.w).toLowerCase();
+  p.html='<li class="row" data-r="'+p.r+'" tabindex="0">'
+    +'<span class="rk">'+p.r+'</span>'
+    +'<span><span class="nm">'+esc(p.n)+'</span><span class="en">'+esc(p.en)+(p.born?' · '+p.blabel+' '+p.born:'')+'</span></span>'
+    +'<span class="role">'+esc(p.role)+'</span>'
+    +'<span class="spark" aria-hidden="true">'+p.spk+'</span>'
+    +'<span class="tr'+(p.tr==="up"?" up":p.tr==="down"?" dn":"")+'">'+p.tr+' '+p.p+'</span>'
+    +'</li>';
+  BYR.set(p.r,p);
+}
+
+/* ============ state + URL sync ============ */
+const SORT_KEYS=["rank","score","rising","debut","az"];
+let state={q:"",cat:"all",sort:"rank"};
+function readURL(){
+  const u=new URLSearchParams(location.hash.slice(1));
+  state.q=u.get("q")||""; state.cat=u.get("c")||"all"; state.sort=u.get("s")||"rank";
+  if(!(state.cat in CATS)&&state.cat!=="all")state.cat="all";
+  if(!SORT_KEYS.includes(state.sort))state.sort="rank";
+}
+function writeURL(){
+  const u=new URLSearchParams();
+  if(state.q)u.set("q",state.q);
+  if(state.cat!=="all")u.set("c",state.cat);
+  if(state.sort!=="rank")u.set("s",state.sort);
+  const h=u.toString();
+  /* avoid leaving a bare '#' when there is no state */
+  history.replaceState(null,"",h?"#"+h:location.pathname+location.search);
+}
+
+/* ============ filter + sort + render (all rows, always) ============ */
+const SORTS={
+  rank:(a,b)=>a.r-b.r,
+  score:(a,b)=>b.p-a.p||a.r-b.r,
+  rising:(a,b)=>(b.curve[5]-b.curve[0])-(a.curve[5]-a.curve[0])||b.p-a.p,
+  debut:(a,b)=>(b.debut||0)-(a.debut||0)||a.r-b.r,
+  az:(a,b)=>a.n.localeCompare(b.n,"zh")
+};
+const rowsEl=$("#rows"), countEl=$("#count"), emptyEl=$("#empty"), qEl=$("#q"), sortEl=$("#sort");
+let VIEW=[];
+
+function apply(){
+  const terms=state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const nt=terms.length;
+  const L=[];
+  for(let i=0;i<P.length;i++){
+    const p=P[i];
+    if(state.cat!=="all"&&p.c!==state.cat)continue;
+    let ok=true;
+    for(let j=0;j<nt;j++){if(p.key.indexOf(terms[j])===-1){ok=false;break}}
+    if(ok)L.push(p);
+  }
+  L.sort(SORTS[state.sort]);
+  VIEW=L;
+  /* one innerHTML pass; rows are prebuilt strings */
+  if(L.length){let s="";for(let i=0;i<L.length;i++)s+=L[i].html;rowsEl.innerHTML=s;}
+  else rowsEl.innerHTML="";
+  countEl.textContent=L.length+(L.length===1?" person":" people")+(state.cat==="all"?"":" · "+CATS[state.cat]);
+  emptyEl.style.display=L.length?"none":"block";
+  emptyEl.textContent="No matches"+(state.q?" for \u201C"+state.q.trim()+"\u201D":"")+(state.cat!=="all"?" in this category":"")+" — clear the search or pick another category.";
+  writeURL();
+}
+
+/* ============ category tabs ============ */
+(function(){
+  const nav=$("#cats");
+  const mk=(id,label,n)=>{
+    const b=document.createElement("button");
+    b.type="button"; b.dataset.cat=id;
+    b.appendChild(document.createTextNode(label+" "));
+    const s=document.createElement("small"); s.textContent=n; b.appendChild(s);
+    return b;
+  };
+  nav.appendChild(mk("all","All",P.length));
+  for(const c of Object.keys(CATS)){
+    let n=0; for(let i=0;i<P.length;i++)if(P[i].c===c)n++;
+    nav.appendChild(mk(c,CATS[c],n));
+  }
+  /* tabs are filters, not navigation: mark the active one */
+  nav.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.cat===state.cat?"true":"false"));
+})();
+
+/* ============ modal ============ */
+let lastFocus=null;
+function openModal(r){
+  const p=BYR.get(+r); if(!p)return;
+  lastFocus=document.activeElement;
+  $("#mbody").innerHTML=
+    '<div class="mhead">'
+    +'<button type="button" id="mclose">close</button>'
+    +'<div class="tt"><h2 id="mtitle">'+esc(p.n)+'<span class="en">'+esc(p.en)+'</span></h2></div>'
+    +'</div>'
+    +'<div class="mtable"><dl>'
+    +'<dt>Rank</dt><dd>#'+p.r+' · '+CATS[p.c]+'</dd>'
+    +'<dt>Role</dt><dd>'+esc(p.role)+'</dd>'
+    +'<dt>'+(p.role==="Band"?"Formed":"Born")+'</dt><dd>'+(p.born?p.blabel+" "+p.born:"—")+'</dd>'
+    +'<dt>Debut</dt><dd>'+(p.debut?p.debut:"—")+'</dd>'
+    +'<dt>Field</dt><dd>'+esc(p.tag)+'</dd>'
+    +'<dt>Momentum</dt><dd>'+p.tr+' · influence '+p.p+'/100</dd>'
+    +'<dt>Curve</dt><dd><span class="bigspark">'+p.spk+'</span><span class="curve6">'+p.curve.join(" · ")+'</span></dd>'
+    +'</dl></div>'
+    +'<p>'+esc(p.w)+'</p>'
+    +'<p style="margin-top:-.6rem;color:var(--mut);font-size:.8rem">'+esc(p.s)+'</p>'
+    +'<p style="margin-top:-.4rem;color:var(--mut);font-size:.75rem">Six-quarter momentum (oldest → latest). Scores computed from the curve; public sources, figures approximate.</p>';
+  $("#overlay").style.display="flex";
+  document.body.style.overflow="hidden";
+  $("#mclose").focus();
+}
+function closeModal(){
+  $("#overlay").style.display="none";
+  document.body.style.overflow="";
+  if(lastFocus&&lastFocus.focus)lastFocus.focus();
+  lastFocus=null;
+}
+
+/* ============ events ============ */
+document.addEventListener("click",e=>{
+  const row=e.target.closest(".row");
+  if(row){openModal(row.dataset.r);return}
+  const tab=e.target.closest(".cats button");
+  if(tab){
+    state.cat=tab.dataset.cat;
+    document.querySelectorAll(".cats button").forEach(b=>{
+      const on=b===tab;
+      b.classList.toggle("on",on);
+      b.setAttribute("aria-pressed",on?"true":"false");
+    });
+    apply();return;
+  }
+  if(e.target.id==="overlay"){closeModal();return}
+  if(e.target.id==="mclose")closeModal();
+});
+document.addEventListener("keydown",e=>{
+  /* modal open: trap Tab inside it */
+  if($("#overlay").style.display!=="none"){
+    if(e.key==="Escape"){closeModal();return}
+    if(e.key==="Tab"){
+      const f=[...$("#overlay").querySelectorAll("button,[href],input,select,textarea")];
+      if(!f.length)return;
+      const first=f[0], last=f[f.length-1];
+      if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault()}
+      else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}
+      else if(!f.includes(document.activeElement)){first.focus();e.preventDefault()}
+    }
+    return;
+  }
+  if(e.key==="Escape")return;
+  const ae=document.activeElement;
+  const onRow=!!(ae&&ae.classList&&ae.classList.contains("row"));
+  if(e.key==="Enter"&&onRow){openModal(ae.dataset.r);return}
+  /* arrow-key navigation across the fully rendered list */
+  if((e.key==="ArrowDown"||e.key==="ArrowUp")&&onRow){
+    const rows=rowsEl.children;
+    for(let i=0;i<rows.length;i++)if(rows[i]===ae){
+      const nxt=rows[i+(e.key==="ArrowDown"?1:-1)];
+      if(nxt){nxt.focus();nxt.scrollIntoView({block:"nearest"});}
+      e.preventDefault();return;
+    }
+  }
+});
+let deb=0, composing=false;
+qEl.addEventListener("compositionstart",()=>{composing=true});
+qEl.addEventListener("compositionend",()=>{composing=false;clearTimeout(deb);state.q=qEl.value;apply()});
+qEl.addEventListener("input",()=>{
+  if(composing)return;                       // don't fight the IME mid-composition
+  clearTimeout(deb);
+  deb=setTimeout(()=>{state.q=qEl.value;apply()},100);
+});
+sortEl.addEventListener("change",e=>{state.sort=e.target.value;apply()});
+/* theme: label shows the mode you'd switch TO; listen for OS changes when unset */
+function themeLabel(){
+  $("#theme").textContent=document.documentElement.dataset.theme==="dark"?"Light":"Dark";
+}
+$("#theme").addEventListener("click",()=>{
+  const h=document.documentElement;
+  h.dataset.theme=h.dataset.theme==="dark"?"light":"dark";
+  try{localStorage.setItem("c500theme",h.dataset.theme)}catch(_){}
+  themeLabel();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{
+  /* follow the OS only if the user never chose manually */
+  let saved=null; try{saved=localStorage.getItem("c500theme")}catch(_){}
+  if(saved)return;
+  document.documentElement.dataset.theme=e.matches?"dark":"light";
+  themeLabel();
+});
+themeLabel();
+
+/* init */
+readURL();
+qEl.value=state.q; sortEl.value=state.sort;
+document.querySelectorAll(".cats button").forEach(b=>b.classList.toggle("on",b.dataset.cat===state.cat));
+apply();
+</script>
+</body>
+</html>
